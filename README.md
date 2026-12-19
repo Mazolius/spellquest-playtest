@@ -4,6 +4,8 @@
 
 [Play SpellQuest 3.2.1](https://mazolius.github.io/spellquest-playtest/)
 
+[Detailed playtest log](docs/PLAYTEST_LOG.md) · [Player guide](docs/CURRENT_WEB_PLAYTEST_GUIDE.md)
+
 The seven original themes now use recorded harp, plucked cello, marimba and glockenspiel. Listen for a rising marimba chime on a correct answer, two low cello notes on a miss and a bell over the treasure fanfare. [Audio credits](sounds/README.md)
 
 The five guides have new dialogue. Try the baker’s rhyme or the smith’s story in the village. Each of the ten choices now gets its own reply, with the same score either way.
