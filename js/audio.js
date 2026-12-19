@@ -1,4 +1,4 @@
-﻿/* Original, locally synthesized music and cues. No downloads, TTS, or network.
+/* Original music and cues with local VSCO instruments and a synth fallback.
    Audio is opt-in. Preferences are independent of game saves and portable saves. */
 const AudioFX = (() => {
   const KEY = 'spellquest_audio';
@@ -31,7 +31,7 @@ const AudioFX = (() => {
   const cues = {
     menu: [[76, 0, .07, .045]],
     correct: [[72, 0, .13, .12], [76, .09, .15, .12], [79, .18, .24, .10]],
-    wrong: [[62, 0, .16, .08], [59, .13, .22, .065]],
+    wrong: [[57, 0, .18, .092], [53, .14, .26, .078]],
     crystal: [[81, 0, .25, .085], [88, .10, .28, .065], [93, .22, .4, .045]],
     scene: [[67, 0, .18, .08], [72, .12, .22, .08], [76, .24, .32, .07]],
     levelup: [[60, 0, .35, .08], [64, .12, .3, .08], [67, .24, .3, .08], [72, .4, .6, .10], [76, .4, .6, .055], [79, .4, .6, .045]],
@@ -53,23 +53,60 @@ const AudioFX = (() => {
     ramp(musicBus.gain, settings.music ? settings.musicVolume / 100 * (typing ? .28 : 1) : 0);
     ramp(effectsBus.gain, settings.effects ? settings.effectsVolume / 100 : 0);
   }
-  function note(pitch, time, duration, level, bus, type = 'sine', attack = .014) {
+  const buffers = new Map();
+  const levels = { harp: 1.65, cello: 1.3, marimba: 1.25, bell: 1.1 };
+  const cueInstruments = { menu: 'marimba', correct: 'marimba', wrong: 'cello', crystal: 'bell', scene: 'harp', levelup: 'harp' };
+  function instrumentVoice(instrument, pitch) {
+    const bank = window.SpellQuestInstruments;
+    const samples = bank?.instruments?.[instrument];
+    if (!samples?.length) return null;
+    const sample = samples.reduce((a, b) => Math.abs(a.pitch - pitch) <= Math.abs(b.pitch - pitch) ? a : b);
+    if (!buffers.has(sample)) {
+      try {
+        // Decode only on first use. Inline mono PCM works even on file://.
+        const bytes = atob(sample.pcm);
+        const buffer = context.createBuffer(1, bytes.length / 2, bank.rate);
+        const channel = buffer.getChannelData(0);
+        for (let i = 0; i < channel.length; i++) {
+          const value = bytes.charCodeAt(2 * i) | (bytes.charCodeAt(2 * i + 1) << 8);
+          channel[i] = (value >= 32768 ? value - 65536 : value) / 32768;
+        }
+        buffers.set(sample, buffer);
+      } catch (_) {
+        buffers.set(sample, null);
+      }
+    }
+    if (!buffers.get(sample)) return null;
+    const source = context.createBufferSource();
+    source.buffer = buffers.get(sample);
+    source.playbackRate.value = 2 ** ((pitch - sample.pitch) / 12);
+    return source;
+  }
+  function note(pitch, time, duration, level, bus, type = 'sine', attack = .014, instrument) {
     if (voices.size >= 64) return;
-    const osc = context.createOscillator();
+    const sample = instrument && instrumentVoice(instrument, pitch);
+    const source = sample || context.createOscillator();
     const gain = context.createGain();
-    osc.type = type;
-    osc.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
     gain.gain.setValueAtTime(0, time);
-    gain.gain.linearRampToValueAtTime(level, time + attack);
-    gain.gain.exponentialRampToValueAtTime(level * .32, time + duration * .45);
+    if (sample) {
+      // Preserve the natural attack and resonance, then taper any remaining tail.
+      const strength = level * levels[instrument];
+      gain.gain.linearRampToValueAtTime(strength, time + .002);
+      gain.gain.setValueAtTime(strength, time + duration * .55);
+    } else {
+      source.type = type;
+      source.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
+      gain.gain.linearRampToValueAtTime(level, time + attack);
+      gain.gain.exponentialRampToValueAtTime(level * .32, time + duration * .45);
+    }
     gain.gain.exponentialRampToValueAtTime(.00001, time + duration);
     const release = context.createGain();
-    osc.connect(gain).connect(release).connect(bus);
-    const voice = { osc, release, bus };
+    source.connect(gain).connect(release).connect(bus);
+    const voice = { source, release, bus };
     voices.add(voice);
-    osc.onended = () => { osc.disconnect(); gain.disconnect(); release.disconnect(); voices.delete(voice); };
-    osc.start(time);
-    osc.stop(time + duration + .025);
+    source.onended = () => { source.disconnect(); gain.disconnect(); release.disconnect(); voices.delete(voice); };
+    source.start(time);
+    source.stop(time + duration + .025);
   }
   function clearVoices(bus) {
     for (const voice of voices) {
@@ -81,7 +118,7 @@ const AudioFX = (() => {
       const now = context.currentTime;
       param.setValueAtTime(1, now);
       param.linearRampToValueAtTime(0, now + .065);
-      voice.osc.stop(now + .075);
+      voice.source.stop(now + .075);
     }
   }
   function stopMusic() {
@@ -105,15 +142,15 @@ const AudioFX = (() => {
       if (beat === 0) {
         // Keep the pad below the tune, with a slow bow and close chord voicings.
         for (const pitch of triad) {
-          note(pitch > theme.root + 9 ? pitch - 12 : pitch, nextTime, halfBeat * 10, .032, musicBus, 'sine', .22);
+          note(pitch > theme.root + 9 ? pitch - 12 : pitch, nextTime, halfBeat * 10, .036, musicBus, 'sine', .22);
         }
-        note(root - 12, nextTime, halfBeat * 4.5, .066, musicBus, 'triangle', .04);
+        note(root - 12, nextTime, halfBeat * 4.5, .079, musicBus, 'triangle', .04, 'cello');
       }
-      if (beat === 4) note(root - 5, nextTime, halfBeat * 3.5, .042, musicBus, 'triangle');
+      if (beat === 4) note(root - 5, nextTime, halfBeat * 3.5, .052, musicBus, 'triangle', .014, 'cello');
       const picking = scene === 'forest' || scene === 'tower' ? [1, 5] : [1, 3, 5, 6];
       if (picking.includes(beat)) {
         const string = [0, 2, 1, 0, 1, 2, 1, 0][beat];
-        note(triad[string], nextTime + .018, halfBeat * 2.6, .033, musicBus, 'triangle');
+        note(triad[string], nextTime + .018, halfBeat * 2.6, .029, musicBus, 'triangle', .014, 'harp');
       }
       // The opening phrase gets a reply, then a short cadence back to the tonic.
       const reply = [12, null, 14, 16, 19, null, 16, null, 17, 16, 14, null, 12, null, null, null];
@@ -123,9 +160,12 @@ const AudioFX = (() => {
       if (melody !== null) {
         const pitch = theme.root + melody;
         const length = halfBeat * (phrase[(step + 1) % 16] === null ? 3.5 : 1.95);
-        const strength = beat % 2 === 0 ? .076 : .054;
-        note(pitch, nextTime, length, strength, musicBus, 'sine', .024);
-        note(pitch + 12, nextTime, length * .48, strength * .14, musicBus, 'sine');
+        const strength = beat % 2 === 0 ? .068 : .048;
+        const lead = scene === 'trials' || scene === 'village' ? 'marimba' : 'harp';
+        note(pitch, nextTime, length, strength, musicBus, 'sine', .024, lead);
+        if (scene === 'tower' || scene === 'mountain') {
+          note(pitch + 12, nextTime, length * .6, strength * .19, musicBus, 'sine', .014, 'bell');
+        }
         if (bar === 4 || bar === 5) note(pitch - 12, nextTime + halfBeat * .75, length, .021, musicBus);
       }
       step = (step + 1) % 64;
@@ -179,10 +219,12 @@ const AudioFX = (() => {
     lastCue = now;
     // Latest feedback replaces older feedback, so fast clicks cannot build a chorus.
     if (id !== 'menu') clearVoices(effectsBus);
+    if (id === 'levelup') note(48, now + .41, .8, .075, effectsBus, 'triangle', .025, 'cello');
     cues[id].forEach(([pitch, delay, duration, gain]) => {
-      note(pitch, now + .01 + delay, duration, gain * .78, effectsBus, id === 'wrong' ? 'triangle' : 'sine');
-      if (id === 'crystal' || id === 'levelup' || id === 'correct') {
-        note(pitch + 12, now + .016 + delay, duration * .7, gain * .14, effectsBus);
+      note(pitch, now + .01 + delay, duration * 1.4, gain * .78, effectsBus,
+        id === 'wrong' ? 'triangle' : 'sine', .014, cueInstruments[id]);
+      if ((id === 'levelup' && delay >= .4) || (id === 'correct' && delay >= .18)) {
+        note(pitch + 12, now + .016 + delay, duration * 1.35, gain * .38, effectsBus, 'sine', .014, 'bell');
       }
     });
   }

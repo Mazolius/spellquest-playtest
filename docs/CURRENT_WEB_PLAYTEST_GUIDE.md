@@ -1,6 +1,6 @@
-# SpellQuest 3.2 player guide
+# SpellQuest 3.2.1 player guide
 
-[Play the 19 December 2026 update](https://mazolius.github.io/spellquest-playtest/). Look for SpellQuest 3.2 above the sound controls.
+[Play the 19 December 2026 update](https://mazolius.github.io/spellquest-playtest/). Look for SpellQuest 3.2.1 above the sound controls.
 
 ## Starting the game
 
@@ -17,6 +17,8 @@ Supported browsers include current versions of Chrome, Edge, Firefox, and Safari
 ## Controls and focus
 
 ### Optional music and effects
+
+The seven original themes now use recorded harp, plucked cello, marimba and glockenspiel. Listen for a rising marimba chime on a correct answer, two low cello notes on a miss and a bell over the treasure fanfare.
 
 Open **Sound and music** above the game, then activate
 **Enable sound**. Use **Background music**, **Game sound effects**, and their

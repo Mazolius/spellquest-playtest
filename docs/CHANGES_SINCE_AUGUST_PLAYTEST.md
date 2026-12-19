@@ -4,6 +4,10 @@ Kurt's feedback concerned the August 2026 web playtest. The legacy Python and Wi
 
 ## What changed
 
+### Version 3.2.1 · December 19, 2026
+
+The seven original themes now use recorded harp, plucked cello, marimba and glockenspiel. Listen for a rising marimba chime on a correct answer, two low cello notes on a miss and a bell over the treasure fanfare. The recordings ship with the game. If they cannot load, the browser synthesizes the music and cues.
+
 ### Version 3.2 · December 19, 2026
 
 - Shorter dialogue and a different response for each of the ten story options.

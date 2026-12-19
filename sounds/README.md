@@ -1,14 +1,32 @@
 # SpellQuest audio
 
-The web game now generates its original music and sound effects in `js/audio.js`
-using Web Audio. No audio files, external libraries, services, or downloads are
-required, including when opening `index.html` directly.
+SpellQuest 3.2.1 plays original arrangements in Web Audio. Six short recordings
+are bundled in `sounds/instruments.js` (about 331 KiB). The file loads independently
+of gameplay. Notes use the synth while recordings are unavailable. No streaming
+service or installation is required, even when opening `index.html` directly.
+
+## Instrument credits
+
+The recordings come from [Versilian Studios Chamber Orchestra 2, Community Edition](https://versilian-studios.com/vsco-community/),
+released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The original WAV files are in the [VSCO library at the revision used here](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e).
+
+- Harp in `Strings/Harp/` uses `KSHarp_D4_mf.wav`, `KSHarp_C5_mf.wav` and `KSHarp_G5_mf.wav`.
+- Cello in `Strings/Cello Section/pizzT/` uses `pizzT_D2_v1_RR1.wav`.
+- Marimba in `Percussion/Marimba/` uses `Marimba_hit_Outrigger_C4_loud_01.wav`.
+- Glockenspiel in `Percussion/Glock/` uses `glock_medium_C5.wav`.
+
+To rebuild from the source project, place those six WAVs in one folder and run
+`node tools/build-instruments.mjs <folder>` with FFmpeg on the path.
+The builder trims, normalizes, fades and converts each recording to 24 kHz
+mono 16-bit PCM. Web Audio adjusts pitch at playback using the nearest recorded
+note. The player decodes a recording only on first use and reuses the buffer.
 
 ## Music
 
 Seven eight-bar themes cover the main menu, five realms, and bonus trials.
-Each uses a plucked melody, soft chord tones, and bass, with different tempos
-and note patterns. The workshop uses the tower theme. Themes change at realm
+Harp leads the menu and most realms. Marimba leads the village and trials.
+Plucked cello supports the bass and bells accent the mountain and tower. The workshop uses the tower theme. Themes change at realm
 entry and when returning to the main menu; ordinary challenge changes keep the
 current music flowing. A short lookahead scheduler avoids gaps and drops missed
 time rather than replaying a backlog. Nodes disconnect after use; voices are capped.
@@ -16,11 +34,11 @@ time rather than replaying a backlog. Nodes disconnect after use; voices are cap
 ## Effects
 
 - `menu`: quiet navigation tick.
-- `correct`: ascending answer chime, also used for accepted writing and trial success.
-- `wrong`: gentle descending cue, also used for unsuccessful bonus trials.
-- `crystal`: sparkling cue for buying or using a Focus Crystal.
+- `correct`: rising marimba and bell chime, also used for accepted writing and trial success.
+- `wrong`: two descending cello notes, also used for unsuccessful bonus trials.
+- `crystal`: glockenspiel cue for buying or using a Focus Crystal.
 - `scene`: scene-cleared flourish.
-- `levelup`: treasure fanfare for mastering a level or purchasing a bonus trial.
+- `levelup`: harp, cello and bell fanfare for mastering a level or purchasing a bonus trial.
 
 Calls are `AudioFX.play(id)` and `AudioFX.setScene(realmOrTheme)`. A newer feedback cue
 fades older effects. Rate-limited menu ticks let rewards finish. `AudioFX.stop()` silences
@@ -50,6 +68,6 @@ manual checks.
 ## Validation
 
 `npm test` covers gameplay, opt-in, unsupported audio, preference normalization,
-and keyboard isolation. `node tests/audio.browser.mjs` runs real Chrome checks
+and keyboard isolation. `node tests/audio.browser.mjs` checks sample playback, fallback synthesis and controls in Chrome
 with `playwright-core` available. Set `SPELLQUEST_PLAYWRIGHT_PATH` to an existing
 installation if needed and `SPELLQUEST_BROWSER` to the Chrome/Chromium executable.

@@ -3,17 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SpellQuest 3.2 • English Spelling &amp; Writing Adventure</title>
+  <title>SpellQuest 3.2.1 • English Spelling &amp; Writing Adventure</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-  <header class="edition"><strong>SpellQuest 3.2</strong> <span>New in this update · Realm music, story choices and mini-game guides</span></header>
+  <header class="edition"><strong>SpellQuest 3.2.1</strong> <span>New in this update · Harp and cello music, clearer answer sounds and a new reward fanfare</span></header>
   <details id="audio-panel" class="audio-panel"></details>
   <main id="game-root" role="main"></main>
 
-  <!-- Scripts loaded in order: data, audio, then the game engine -->
+  <!-- The instrument bank is optional. The synth also works on its own. -->
   <script src="js/data.js"></script>
+  <script async src="sounds/instruments.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/game.js"></script>
 </body>
