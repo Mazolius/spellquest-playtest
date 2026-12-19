@@ -3,14 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SpellQuest - English Spelling & Writing Adventure</title>
+  <title>SpellQuest 3.2 • English Spelling &amp; Writing Adventure</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <header class="edition"><strong>SpellQuest 3.2</strong> <span>New in this update · Realm music, story choices and mini-game guides</span></header>
+  <details id="audio-panel" class="audio-panel"></details>
   <main id="game-root" role="main"></main>
 
-  <!-- Scripts loaded in order: data, audio hooks, then the game engine -->
+  <!-- Scripts loaded in order: data, audio, then the game engine -->
   <script src="js/data.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/game.js"></script>

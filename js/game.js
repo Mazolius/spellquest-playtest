@@ -148,7 +148,7 @@ const GameState = {
   addMistake(lv, r) {
     this.progress.mistakes.push({
       level: lv,
-      prompt: (r.prompt || r.wrong || "").slice(0, 100),
+      prompt: ((r.type === "spell" ? r.hint : r.prompt || r.wrong || r.words) || "").slice(0, 100),
       correct: (r.answer || r.right || "").slice(0, 100),
     });
     if (this.progress.mistakes.length > 50) {
@@ -257,6 +257,11 @@ function buildMenu(title, items, backLabel, subtitle) {
         "data-index": i,
       }, label);
       if (i === 0) btn.classList.add("selected");
+      btn.addEventListener("focus", () => {
+        itemEls[selected]?.classList.remove("selected");
+        selected = i;
+        btn.classList.add("selected");
+      });
       btn.addEventListener("click", () => {
         cleanup();
         resolve(value);
@@ -268,6 +273,9 @@ function buildMenu(title, items, backLabel, subtitle) {
     screen.appendChild(list);
 
     // Keyboard hints
+    if (backLabel && backLabel !== "quit") {
+      screen.appendChild(el("button", { className: "btn", onClick() { cleanup(); resolve(null); } }, `Back to ${backLabel}`));
+    }
     const hintText = backLabel
       ? `Use UP and DOWN arrows to choose. ENTER to select. ESC for ${backLabel}.`
       : "Use UP and DOWN arrows to choose. ENTER to select.";
@@ -279,6 +287,7 @@ function buildMenu(title, items, backLabel, subtitle) {
 
     // Keyboard handler
     function onKeyDown(e) {
+      if (e.target.closest?.("#audio-panel") || (e.target.matches?.(".btn") && e.key !== "Escape")) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         itemEls[selected].classList.remove("selected");
@@ -350,8 +359,7 @@ function instructionText(standard, simple) {
 function roundHint(round) {
   if (!GameState.simpleEnglish) return round.hint || "";
   if (round.simple_hint) return round.simple_hint;
-  if (round.type === "fix") return "Find the grammar mistake. Write the full correct sentence.";
-  if (round.type === "order") return "Use every word once. Write one complete sentence.";
+  if (round.type === "fix" || round.type === "order") return round.hint;
   return round.hint || "Read the task carefully.";
 }
 
@@ -360,10 +368,10 @@ function roundExplanation(round) {
   if (round.simple_explain) return round.simple_explain;
   if (round.type === "spell") {
     const word = String(round.answer || "");
-    return `${Array.from(word.toUpperCase()).join(" – ")}. This word has ${Array.from(word).length} letters.`;
+    return `${Array.from(word.toUpperCase()).join(" – ")}. ${round.explain?.replace(/^[A-Z-]+\.\s*/, "") || ""}`;
   }
-  if (round.type === "choose") return `The correct answer is ${round.answer}. Read the full sentence with this word.`;
-  if (round.type === "fix" || round.type === "order") return `The correct sentence is: ${round.right}`;
+  if (round.type === "choose") return round.explain;
+  if (round.type === "fix" || round.type === "order") return `${round.right} ${round.explain}`;
   if (round.type === "write") return "Write complete sentences about the topic. Check spelling before you submit.";
   if (round.type === "story") return `Continue the story with at least ${round.min_sentences} complete sentences.`;
   if (round.type === "essay") return "Write complete sentences about what you learned. Check spelling before you submit.";
@@ -459,6 +467,14 @@ async function screenPreferenceSetup({ allowCancel = false } = {}) {
   );
   if (!language) return false;
 
+  const previous = {
+    instruction_language: GameState.progress.instruction_language,
+    presentation_style: GameState.progress.presentation_style,
+  };
+  function cancelSetup() {
+    Object.assign(GameState.progress, previous);
+    return false;
+  }
   GameState.progress.instruction_language = language;
   const presentation = await buildMenu(
     instructionText("Choose Your Presentation", "Choose How You Want to Play"),
@@ -466,13 +482,13 @@ async function screenPreferenceSetup({ allowCancel = false } = {}) {
       [instructionText("Story Adventure — realms, characters, and story scenes", "Story Adventure — play with a story"), "story"],
       [instructionText("Direct Practice — shorter screens focused on exercises", "Direct Practice — go to the exercises faster"), "direct"],
     ],
-    allowCancel ? "instruction language" : null,
+    allowCancel ? "main menu" : null,
     instructionText(
       "Both presentations use the same lessons, mastery rules, rewards, and saved progress.",
       "Both choices use the same lessons, scores, rewards, and saved progress."
     )
   );
-  if (!presentation) return false;
+  if (!presentation) return cancelSetup();
 
   GameState.progress.presentation_style = presentation;
   const startingChoice = await buildMenu(
@@ -481,13 +497,13 @@ async function screenPreferenceSetup({ allowCancel = false } = {}) {
       [instructionText("Take a short five-question placement check", "Take a short test with five questions"), "placement"],
       ["Start at Level 1", "level1"],
     ],
-    allowCancel ? "presentation" : null,
+    allowCancel ? "main menu" : null,
     instructionText(
       "The placement check recommends a level without completing earlier levels or awarding rewards.",
       "The short test suggests a level. It does not finish levels or give rewards."
     )
   );
-  if (!startingChoice) return false;
+  if (!startingChoice) return cancelSetup();
   GameState.progress.recommended_start_level = 1;
   GameState.progress.setup_complete = true;
   applyPreferencesToDocument();
@@ -560,40 +576,14 @@ function screenIntro() {
       <p>Mistakes help you learn. You can try a level again.</p>
     `;
   } else prose.innerHTML = `
-    <p>Ahead of you stretches a world built not of stone and soil,
-    but of <em>words</em> — living words that glow, whisper, and wait
-    for someone brave enough to shape them.</p>
-    <p>You are a Traveler. Your tools: a sharp ear, a steady hand,
-    and the courage to try even when the spelling seems impossible.</p>
-    <p>Your journey will take you through five mystical realms:</p>
-    <p><strong>1. The Village of Letters</strong> (Levels 1–3)<br>
-    Where words are short and friendly, and every signpost
-    helps you learn the building blocks of spelling.</p>
-    <p><strong>2. The Forest of Sounds</strong> (Levels 4–6)<br>
-    Silent letters hide in the undergrowth. Words that sound
-    identical mean entirely different things. Listen well.</p>
-    <p><strong>3. The Mountain of Mastery</strong> (Levels 7–9)<br>
-    Hard words, grammar traps, and the sentences that even
-    grown-ups get wrong. This is where you prove your skill.</p>
-    <p><strong>4. The Tower of Eloquence</strong> (Levels 10–12)<br>
-    Precision. Vocabulary. The art of saying exactly what you
-    mean. The tower rewards only the careful and the accurate.</p>
-    <p><strong>5. The Kingdom of Fluent Writing</strong> (Levels 13–15)<br>
-    The final realm. All the rules become tools. Here you write
-    paragraphs, grow stories from seeds, and speak in your own
-    voice. This is where a speller becomes a WRITER.</p>
-    <p>Along the way you will earn gems, unlock achievements, unseal
-    bonus trials, bind Focus Crystals for second chances, and rise
-    through nine ranks — from Letter Learner to English Emperor.</p>
-    <p><strong>HOW TO PLAY:</strong><br>
-    In game menus, use UP and DOWN arrows to move and ENTER to choose.<br>
-    When a button such as Begin or Continue has focus, press ENTER or SPACE to activate that button.<br>
-    In spelling fields, type your answer and press ENTER to submit it.<br>
-    Press ESC when the current screen offers a way back.</p>
-    <p>Every mistake teaches you something new. Every correct answer
-    lights one more step on the path forward.</p>
-    <p><em>The world of SpellQuest is ready. Are you?</em></p>
+    <p>A letter arrives with a smudge where your name should be. Inside, someone has written, <em>“We need a traveler who can put words back together. Can you start today?”</em></p>
+    <p>Your route runs from the Village of Letters to the Kingdom of Fluent Writing. Across 15 levels, you’ll spell words, repair sentences and write stories of your own.</p>
+    <p>Study each new word before you choose Continue. The word will disappear. Use the clue to spell it from memory. Correct answers earn gems, and the level guide tells you how many you need to get right.</p>
+    <p>In game menus, use UP and DOWN arrows to move and ENTER to choose.
+    When a button such as Begin or Continue has focus, press ENTER or SPACE to activate that button.
+    Type short answers and press ENTER. For longer writing, use the submit button.</p>
   `;
+  prose.appendChild(el("p", {}, "For optional music and effects, open Sound and music above the game and choose Enable sound."));
   screen.appendChild(prose);
   screen.appendChild(el("div", { className: "keyboard-hint" }, "Activate the Begin Your Quest button to start."));
   root.appendChild(screen);
@@ -611,6 +601,7 @@ function screenIntro() {
 
 /* ---------- Screen: Main Menu ------------------------------------------ */
 async function screenMainMenu() {
+  AudioFX.setScene("menu");
   const items = [
     ["Continue Your Quest", "continue"],
     ["The Traveler's Map  (Choose a Level)", "level"],
@@ -696,7 +687,9 @@ async function screenContinue() {
   const screen = el("div", { className: "screen" });
   screen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "You Did It!")));
   const prose = el("div", { className: "prose" });
-  prose.innerHTML = "<p>You have completed every single level of SpellQuest!</p><p>You are a true English Champion!</p><p>You can replay any level from The Traveler's Map menu.</p>";
+  prose.appendChild(el("p", {}, GameState.completed.length === 15
+    ? "You’ve completed all 15 levels. Pick a favorite to replay on the Traveler’s Map."
+    : "You’ve reached the end of your chosen route. Open the Traveler’s Map to try any earlier levels you skipped."));
   screen.appendChild(prose);
   root.appendChild(screen);
   await waitPrompt();
@@ -920,7 +913,7 @@ async function screenSaveLoad() {
           ["Yes, reset everything", "yes"],
           ["No, keep my progress", "no"],
         ],
-        "go back"
+        "Save & Load"
       );
 
       if (confirmed === "yes") {
@@ -1068,6 +1061,7 @@ function screenAbout() {
 
 /* ---------- Screen: Goodbye -------------------------------------------- */
 function screenGoodbye() {
+  AudioFX.stop();
   const root = clearRoot();
   const screen = el("div", { className: "screen" });
   screen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "Safe travels, adventurer!")));
@@ -1118,7 +1112,7 @@ function screenWordStudy(round) {
   screen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "Study This Word")));
   screen.appendChild(el("div", { className: "prose" },
     el("p", {}, instructionText(
-      "Look at and listen to the spelling. After Continue, the written word will be hidden and you will spell it yourself.",
+      "Study the letters in order. After Continue, the written word will be hidden and you will spell it yourself.",
       "Study this word. After Continue, the word will be hidden. Then you spell it yourself."
     )),
     el("div", { className: "game-message msg-info" }, el("strong", {}, word)),
@@ -1137,6 +1131,7 @@ function screenWordStudy(round) {
 async function playLevel(lv) {
   const data = LEVEL_DATA[lv];
   const realm = data.realm;
+  AudioFX.setScene(realm);
   const scenes = GameState.buildScenes(lv);
 
   // Per-level session
@@ -1229,16 +1224,16 @@ function handleCorrect(lv, r) {
   GameState.addGems(gems);
   s.levelGems += gems;
 
+  if (s.missedRounds.length && s.streakAfterWrong === 3) s.newAchievements.push("comeback");
   if (s.currentStreak === 3) s.newAchievements.push("streak_3");
   if (s.currentStreak === 5) s.newAchievements.push("streak_5");
   if (s.currentStreak === 10) s.newAchievements.push("streak_10");
 
-  // Award any streak achievements
-  for (const ach of [...s.newAchievements]) {
-    if (GameState.grant(ach)) s.newAchievements.push(ach);
+  // Keep the award even when mastery falls short. Announce it once at level end.
+  for (const ach of s.newAchievements) {
+    if (GameState.grant(ach)) (s.earnedStreaks ??= []).push(ach);
   }
-  // Deduplicate
-  s.newAchievements = [...new Set(s.newAchievements)];
+  s.newAchievements.length = 0;
 }
 
 function handleWrong(lv, r) {
@@ -1262,7 +1257,7 @@ function screenRealmEntry(title, body) {
   });
   screen.appendChild(prose);
   root.appendChild(screen);
-  announce(title);
+  announce(`${title}. ${body}`);
   return waitPrompt();
 }
 
@@ -1277,43 +1272,17 @@ function screenLevelIntro(lv, data, scenes) {
 
   const meta = el("div", { className: "prose" });
   const scoredCount = getScoredRounds(data).length;
-  if (!GameState.directPractice) meta.appendChild(el("p", {}, `Realm: ${data.realm}`));
-
-  if (GameState.directPractice) {
-    meta.appendChild(el("p", {}, GameState.simpleEnglish ? data.desc : `Learning focus: ${data.desc}`));
-    meta.appendChild(el("p", {}, instructionText(
-      `This level contains ${scoredCount} scored exercises. Narrative choice moments are omitted in Direct Practice and never affect mastery.`,
-      `This level has ${scoredCount} scored exercises. Direct Practice skips story choices. Story choices never change your score.`
-    )));
-    screen.appendChild(meta);
-    root.appendChild(screen);
-    announce(instructionText(
-      `Level ${lv}: ${data.name}. ${scoredCount} scored exercises.`,
-      `Level ${lv}: ${data.name}. There are ${scoredCount} exercises for your score.`
-    ));
-    return waitPrompt();
-  }
-
-  // Varied intro
-  const realmStartLevels = {};
-  for (const rl of Object.keys(LEVEL_DATA).map(Number)) {
-    const r = LEVEL_DATA[rl].realm;
-    if (!realmStartLevels[r] || rl < realmStartLevels[r]) realmStartLevels[r] = rl;
-  }
-  if (lv === realmStartLevels[data.realm]) {
-    meta.appendChild(el("p", {}, "A fresh trail opens before you. This is where your work in this realm begins."));
-  } else if (GameState.completed.includes(lv - 1)) {
-    meta.appendChild(el("p", {}, "You return to familiar ground, stronger than before. The realm has more to teach."));
-  } else {
-    meta.appendChild(el("p", {}, data.desc));
-  }
-
-  meta.innerHTML += `<p>This level is a journey through scenes and encounters.<br>
-    Clear each scene to push deeper into the realm.</p>
-    <p>Scored exercises: ${scoredCount}<br>Scenes: ${scenes.length}</p>`;
+  const { requiredCorrect } = getMasteryRequirement(lv, scoredCount);
+  const target = lv >= 13
+    ? "Write a response for each prompt. You earn credit for taking part. The game counts words or sentences but cannot judge your ideas or grammar."
+    : `Get ${requiredCorrect} of ${scoredCount} right to master this level. You keep the gems you earn even if you try again.`;
+  if (!GameState.directPractice) meta.appendChild(el("p", {}, data.realm));
+  meta.appendChild(el("p", {}, data.desc));
+  meta.appendChild(el("p", { className: "game-message msg-info" }, target));
+  if (lv === 1) meta.appendChild(el("p", {}, "First study the word. Choose Continue to hide it. Type it from memory and use Submit Answer or press Enter."));
   screen.appendChild(meta);
   root.appendChild(screen);
-  announce(`Level ${lv}: ${data.name}. Realm: ${data.realm}.`);
+  announce(`Level ${lv}. ${data.name}. ${data.desc} ${target}`);
   return waitPrompt();
 }
 
@@ -1335,40 +1304,9 @@ function screenSceneIntro(lv, data, scene) {
   prose.appendChild(el("p", { style: "color:var(--text-secondary);" },
     `Scene ${scene.number} of ${scene.total} — ${scene.rounds.length} encounters`));
 
-  // Flavor transition
-  const realmVariants = {
-    "Village of Letters": [
-      "Cobblestones warm beneath your feet. The village welcomes you onward.",
-      "Lanterns flicker brighter as you press deeper into the village.",
-      "The Mayor's Fountain glitters ahead — the heart of the village awaits.",
-    ],
-    "Forest of Sounds": [
-      "Leaves whisper secrets as you step onto the trail. The forest is listening.",
-      "The trees grow denser here. Every rustle carries a lesson.",
-      "An ancient stillness settles over the grove. This is the forest's deepest test.",
-    ],
-    "Mountain of Mastery": [
-      "The first ledge is narrow but solid. The climb begins.",
-      "Wind whips at your cloak. The mountain is testing your resolve.",
-      "Only the summit steps remain. The air is thin but your will is strong.",
-    ],
-    "Tower of Eloquence": [
-      "The great doors swing inward without a sound. The Tower expects you.",
-      "Gears hum and click as you ascend. Every machine here runs on good grammar.",
-      "Clouds swirl past the balcony. The Sky Library stretches into infinity above.",
-    ],
-    "Kingdom of Fluent Writing": [
-      "Flowers bloom in colors you've never seen. The Garden is already responding to your presence.",
-      "The Story Road stretches ahead, each paving-stone a page from a different tale.",
-      "Trumpets sound as the Royal Hall comes into view. This is the final threshold.",
-    ],
-  };
-  const variants = realmVariants[data.realm] || ["The journey begins here.","You press forward.","The way opens before you."];
-  const idx = Math.min(scene.number - 1, variants.length - 1);
-  prose.appendChild(el("div", { className: "scene-flavor" }, variants[idx]));
   screen.appendChild(prose);
   root.appendChild(screen);
-  announce(`${scene.name}. Realm: ${data.realm}. Scene ${scene.number} of ${scene.total}.`);
+  announce(`${scene.name}. Scene ${scene.number} of ${scene.total}. ${scene.intro}`);
   return waitPrompt();
 }
 
@@ -1390,8 +1328,8 @@ async function playChallenge(lv, scene, roundIdx, r) {
 
   screen.appendChild(statusBar());
 
-  // Challenge flavor
-  screen.appendChild(el("div", { className: "prose" },
+  // Keep the story out of Direct Practice and avoid repeating it on every turn.
+  if (!GameState.directPractice && roundIdx === 0) screen.appendChild(el("div", { className: "prose" },
     el("p", { style: "font-style:italic;color:var(--text-secondary);" },
       CHALLENGE_SCENES[r.type] || "A language challenge stands in your way.")));
 
@@ -1421,14 +1359,16 @@ async function playChallenge(lv, scene, roundIdx, r) {
 // Returns true if the player used a crystal (caller should reset for retry).
 // Returns false if player declines or has no crystals (caller should resolve false).
 function offerRetry(resultEl, wrongMsg, onRetry, onDecline) {
-  if (GameState.focusTokens > 0) {
+  if (GameState.focusTokens > 0 && !resultEl.dataset.retried) {
     const retryBox = el("div", { className: "game-message msg-tip", style: "margin-top:1rem;" });
     retryBox.innerHTML = `<p>You have ${GameState.focusTokens} Focus Crystal(s). Use one to try again?</p>`;
     const retryBtn = el("button", {
       className: "btn btn-primary",
       style: "margin-right:0.5rem;",
       onClick() {
+        resultEl.dataset.retried = "true";
         GameState.progress.focus_tokens--;
+        AudioFX.play("crystal");
         GameState.save();
         retryBox.remove();
         announce("Focus Crystal used. Try again!");
@@ -1443,9 +1383,10 @@ function offerRetry(resultEl, wrongMsg, onRetry, onDecline) {
     retryBox.appendChild(noBtn);
     resultEl.appendChild(retryBox);
     retryBtn.focus();
-    announce(`Wrong answer. You have ${GameState.focusTokens} Focus Crystals. Press ENTER to use one, or ESC to move on.`);
+    announce(`${wrongMsg} Use one Focus Crystal to try again, or choose No thanks to move on.`);
 
     function onKey(e) {
+      if (e.target.closest?.("#audio-panel")) return;
       if (e.key === "Escape") { e.preventDefault(); cleanup(); noBtn.click(); }
     }
     function cleanup() { document.removeEventListener("keydown", onKey); }
@@ -1469,7 +1410,7 @@ function challengeSpell(r) {
 
     const input = el("input", {
       className: "challenge-input",
-      type: "text",
+      type: "text", autocomplete: "off", autocorrect: "off", spellcheck: "false",
       placeholder: "Type the word and press ENTER...",
       "aria-label": `Type the word you studied. Meaning and hint: ${roundHint(r)}`,
     });
@@ -1481,9 +1422,15 @@ function challengeSpell(r) {
     root.appendChild(resultEl);
     announce(`Spell the word from memory. Meaning and hint: ${roundHint(r)}`);
 
-    input.addEventListener("keydown", function handler(e) {
-      if (e.key !== "Enter") return;
+    const submit = el("button", { className: "btn btn-primary" }, "Submit Answer");
+    area.appendChild(submit);
+    submit.addEventListener("click", () => handler());
+    input.addEventListener("keydown", handler);
+    function handler(e) {
+      if (input.disabled || (e && (e.key !== "Enter" || e.isComposing))) return;
+      e?.preventDefault();
       const ans = input.value.trim();
+      submit.disabled = true;
       input.disabled = true;
       input.removeEventListener("keydown", handler);
 
@@ -1495,8 +1442,9 @@ function challengeSpell(r) {
       } else {
         resultEl.innerHTML = `
           <div class="game-message msg-error">NOT QUITE. The correct spelling is: <strong>${r.answer}</strong></div>
-          <div class="game-message msg-neutral">You typed: ${ans}</div>
+          <div class="game-message msg-neutral"></div>
           <div class="game-message msg-tip">TIP: ${roundExplanation(r)}</div>`;
+        resultEl.querySelector(".msg-neutral").textContent = "You typed: " + ans;
         announce(`Not quite. The correct spelling is ${r.answer}.`);
         AudioFX.play("wrong");
 
@@ -1505,6 +1453,7 @@ function challengeSpell(r) {
           resultEl.innerHTML = "";
           input.value = "";
           input.disabled = false;
+          submit.disabled = false;
           input.focus();
           input.addEventListener("keydown", handler);
         }, () => {
@@ -1513,7 +1462,7 @@ function challengeSpell(r) {
           resolve(false);
         }
       }
-    });
+    }
   });
 }
 
@@ -1525,14 +1474,18 @@ function challengeChoose(r) {
     area.innerHTML = `<span class="challenge-label">Challenge: CHOOSE THE RIGHT WORD</span>
       <p class="challenge-prompt">${r.prompt}</p>`;
 
-    const options = r.options;
+    const options = shuffle(r.options);
+    const spoken = option => {
+      const word = option.split(" (")[0];
+      return `${option}. Spelled ${Array.from(word).map(c => c === "'" ? "apostrophe" : c === " " ? "space" : c).join(", ")}`;
+    };
     const list = el("ul", { className: "menu-list", "aria-label": "Choose the right word" });
     let selected = 0;
     const btns = [];
 
     options.forEach((opt, i) => {
       const li = el("li");
-      const btn = el("button", { className: "menu-item", "data-index": i }, opt);
+      const btn = el("button", { className: "menu-item", "data-index": i, "aria-label": spoken(opt) }, opt);
       if (i === 0) btn.classList.add("selected");
       btn.addEventListener("click", () => {
         cleanup();
@@ -1552,10 +1505,16 @@ function challengeChoose(r) {
       "Use UP/DOWN to choose, ENTER to select, TAB to move normally, ESC to skip.");
     root.appendChild(hintEl);
 
+    btns.forEach((button, index) => button.addEventListener("focus", () => {
+      btns[selected].classList.remove("selected");
+      selected = index;
+      button.classList.add("selected");
+    }));
     btns[0].focus();
-    announce(`Choose the right word. ${r.prompt}. Option 1 of ${options.length}: ${options[0]}`);
+    announce(`Choose the right word. ${r.prompt.replace("____", "blank")} Option 1 of ${options.length}. ${spoken(options[0])}`);
 
     function onKey(e) {
+      if (e.target.closest?.("#audio-panel")) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         btns[selected].classList.remove("selected");
@@ -1563,7 +1522,7 @@ function challengeChoose(r) {
         else selected = (selected - 1 + options.length) % options.length;
         btns[selected].classList.add("selected");
         btns[selected].focus();
-        announce(`Option ${selected + 1} of ${options.length}: ${options[selected]}`);
+        announce(`Option ${selected + 1} of ${options.length}. ${spoken(options[selected])}`);
         return;
       }
       if (e.key === "Enter") {
@@ -1584,9 +1543,11 @@ function challengeChoose(r) {
     document.addEventListener("keydown", onKey);
 
     function evaluate(choice) {
+      btns.forEach(button => { button.disabled = true; });
       if (choice === r.answer) {
         resultEl.innerHTML = `<div class="game-message msg-success">CORRECT! ${r.answer} is the right choice!</div>`;
-        announce("Correct!");
+        resultEl.appendChild(el("p", {}, roundExplanation(r)));
+        announce("Correct. " + roundExplanation(r));
         AudioFX.play("correct");
         cleanup();
         resolve(true);
@@ -1594,14 +1555,15 @@ function challengeChoose(r) {
         resultEl.innerHTML = `
           <div class="game-message msg-error">NOT QUITE. The right answer was: <strong>${r.answer}</strong></div>
           <div class="game-message msg-tip">TIP: ${roundExplanation(r)}</div>`;
-        announce(`Not quite. The right answer was ${r.answer}.`);
+        announce(`Not quite. The right answer was ${spoken(r.answer)}. ${roundExplanation(r)}`);
         AudioFX.play("wrong");
         cleanup(); // remove old keydown listener
 
-        if (!offerRetry(resultEl, `Not quite. The right answer was ${r.answer}.`, () => {
+        if (!offerRetry(resultEl, `Not quite. The right answer was ${spoken(r.answer)}.`, () => {
           // Retry: re-enable keyboard navigation
           resultEl.innerHTML = "";
           btns.forEach((b, i) => {
+            b.disabled = false;
             b.classList.toggle("selected", i === selected);
           });
           btns[selected].focus();
@@ -1626,12 +1588,12 @@ function challengeFix(r) {
     const area = el("div", { className: "challenge-area" });
     area.innerHTML = `<span class="challenge-label">Challenge: FIX THIS SENTENCE</span>
       <p class="challenge-prompt">Wrong sentence: <em style="color:var(--red);">${r.wrong}</em></p>
-      <p class="challenge-prompt">Hint: ${roundHint(r)}</p>`;
+      <p class="challenge-prompt">Hint: ${roundHint(r)} ${sentenceRule(r)}</p>`;
 
     const input = el("input", {
       className: "challenge-input", type: "text",
       placeholder: "Type the correct sentence and press ENTER...",
-      "aria-label": `Fix the sentence. Wrong: ${r.wrong}. Hint: ${roundHint(r)}`,
+      "aria-label": `Fix the sentence. Wrong: ${r.wrong}. Hint: ${roundHint(r)} ${sentenceRule(r)}`,
     });
     area.appendChild(input);
     root.appendChild(area);
@@ -1639,15 +1601,21 @@ function challengeFix(r) {
 
     const resultEl = el("div");
     root.appendChild(resultEl);
-    announce(`Fix this sentence: ${r.wrong}. Hint: ${roundHint(r)}`);
+    announce(`Fix this sentence: ${r.wrong}. Hint: ${roundHint(r)} ${sentenceRule(r)}`);
 
-    input.addEventListener("keydown", function handler(e) {
-      if (e.key !== "Enter") return;
+    const submit = el("button", { className: "btn btn-primary" }, "Submit Answer");
+    area.appendChild(submit);
+    submit.addEventListener("click", () => handler());
+    input.addEventListener("keydown", handler);
+    function handler(e) {
+      if (input.disabled || (e && (e.key !== "Enter" || e.isComposing))) return;
+      e?.preventDefault();
       const ans = input.value.trim();
+      submit.disabled = true;
       input.disabled = true;
       input.removeEventListener("keydown", handler);
 
-      if (ans.toLowerCase() === r.right.toLowerCase()) {
+      if (sameSentence(ans, r.right)) {
         resultEl.innerHTML = `<div class="game-message msg-success">PERFECT! ${r.right}</div>`;
         announce("Perfect!");
         AudioFX.play("correct");
@@ -1655,8 +1623,9 @@ function challengeFix(r) {
       } else {
         resultEl.innerHTML = `
           <div class="game-message msg-error">NOT QUITE. The correct sentence is: <strong>${r.right}</strong></div>
-          <div class="game-message msg-neutral">You typed: ${ans}</div>
+          <div class="game-message msg-neutral"></div>
           <div class="game-message msg-tip">TIP: ${roundExplanation(r)}</div>`;
+        resultEl.querySelector(".msg-neutral").textContent = "You typed: " + ans;
         announce(`Not quite. The correct sentence is ${r.right}.`);
         AudioFX.play("wrong");
 
@@ -1664,6 +1633,7 @@ function challengeFix(r) {
           resultEl.innerHTML = "";
           input.value = "";
           input.disabled = false;
+          submit.disabled = false;
           input.focus();
           input.addEventListener("keydown", handler);
         }, () => {
@@ -1672,7 +1642,7 @@ function challengeFix(r) {
           resolve(false);
         }
       }
-    });
+    }
   });
 }
 
@@ -1683,12 +1653,12 @@ function challengeOrder(r) {
     const area = el("div", { className: "challenge-area" });
     area.innerHTML = `<span class="challenge-label">Challenge: PUT THE WORDS IN ORDER</span>
       <p class="challenge-prompt">Words to arrange: <strong>${r.words}</strong></p>
-      <p class="challenge-prompt">Hint: ${roundHint(r)}</p>`;
+      <p class="challenge-prompt">Hint: ${roundHint(r)} ${sentenceRule(r)}</p>`;
 
     const input = el("input", {
       className: "challenge-input", type: "text",
       placeholder: "Type the complete sentence and press ENTER...",
-      "aria-label": `Put words in order: ${r.words}. Hint: ${roundHint(r)}`,
+      "aria-label": `Put words in order: ${r.words}. Hint: ${roundHint(r)} ${sentenceRule(r)}`,
     });
     area.appendChild(input);
     root.appendChild(area);
@@ -1696,15 +1666,21 @@ function challengeOrder(r) {
 
     const resultEl = el("div");
     root.appendChild(resultEl);
-    announce(`Put the words in order: ${r.words}. Hint: ${roundHint(r)}`);
+    announce(`Put the words in order: ${r.words}. Hint: ${roundHint(r)} ${sentenceRule(r)}`);
 
-    input.addEventListener("keydown", function handler(e) {
-      if (e.key !== "Enter") return;
+    const submit = el("button", { className: "btn btn-primary" }, "Submit Answer");
+    area.appendChild(submit);
+    submit.addEventListener("click", () => handler());
+    input.addEventListener("keydown", handler);
+    function handler(e) {
+      if (input.disabled || (e && (e.key !== "Enter" || e.isComposing))) return;
+      e?.preventDefault();
       const ans = input.value.trim();
+      submit.disabled = true;
       input.disabled = true;
       input.removeEventListener("keydown", handler);
 
-      if (ans.toLowerCase() === r.right.toLowerCase()) {
+      if (sameSentence(ans, r.right)) {
         resultEl.innerHTML = `<div class="game-message msg-success">YES! ${r.right}</div>`;
         announce("Correct!");
         AudioFX.play("correct");
@@ -1712,8 +1688,9 @@ function challengeOrder(r) {
       } else {
         resultEl.innerHTML = `
           <div class="game-message msg-error">NOT QUITE. The correct sentence is: <strong>${r.right}</strong></div>
-          <div class="game-message msg-neutral">You typed: ${ans}</div>
+          <div class="game-message msg-neutral"></div>
           <div class="game-message msg-tip">TIP: ${roundExplanation(r)}</div>`;
+        resultEl.querySelector(".msg-neutral").textContent = "You typed: " + ans;
         announce(`Not quite. Correct: ${r.right}.`);
         AudioFX.play("wrong");
 
@@ -1721,6 +1698,7 @@ function challengeOrder(r) {
           resultEl.innerHTML = "";
           input.value = "";
           input.disabled = false;
+          submit.disabled = false;
           input.focus();
           input.addEventListener("keydown", handler);
         }, () => {
@@ -1729,7 +1707,7 @@ function challengeOrder(r) {
           resolve(false);
         }
       }
-    });
+    }
   });
 }
 
@@ -1762,6 +1740,12 @@ function challengeWrite(r) {
     let submitted = false;
     function evaluate() {
       if (submitted) return;
+      if (!textarea.value.trim()) {
+        resultEl.textContent = "Write something before you submit. Your draft stays here while you work.";
+        textarea.focus();
+        announce(resultEl.textContent);
+        return;
+      }
       submitted = true;
       textarea.disabled = true;
       submit.disabled = true;
@@ -1782,16 +1766,17 @@ function challengeWrite(r) {
         msg += `<div class="game-message msg-tip">Next time, try to write a bit more. More practice helps you get better!</div>`;
         resultEl.innerHTML = msg;
       } else {
-        resultEl.innerHTML = msg + `<div class="game-message msg-success">Great effort! Keep writing and you'll keep improving!</div>`;
+        resultEl.innerHTML = msg + `<div class="game-message msg-success">Great effort! Read the paragraph once more. Can you add a detail that helps a reader picture it?</div>`;
       }
-      announce("Writing received. Great effort!");
+      announce(resultEl.textContent);
+      AudioFX.play("correct");
       resolve(true);
     }
 
     submit.addEventListener("click", evaluate);
 
     textarea.addEventListener("keydown", function handler(e) {
-      if (e.key === "Enter" && !e.shiftKey) {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing && textarea.selectionStart === textarea.value.length) {
         // Check if current line is empty
         const val = textarea.value;
         const cursorPos = textarea.selectionStart;
@@ -1799,7 +1784,6 @@ function challengeWrite(r) {
         const lastLine = beforeCursor.split("\n").pop();
         if (lastLine.trim() === "") {
           e.preventDefault();
-          textarea.removeEventListener("keydown", handler);
           evaluate();
         }
       }
@@ -1835,6 +1819,12 @@ function challengeStory(r) {
     let submitted = false;
     function evaluate() {
       if (submitted) return;
+      if (!textarea.value.trim()) {
+        resultEl.textContent = "Write something before you submit. Your draft stays here while you work.";
+        textarea.focus();
+        announce(resultEl.textContent);
+        return;
+      }
       submitted = true;
       textarea.disabled = true;
       submit.disabled = true;
@@ -1845,20 +1835,20 @@ function challengeStory(r) {
       } else {
         resultEl.innerHTML = `<p>You wrote about ${sc} sentences. Try to write at least ${r.min_sentences} next time!</p>`;
       }
-      announce("Story received!");
+      announce(resultEl.textContent);
+      AudioFX.play("correct");
       resolve(true);
     }
 
     submit.addEventListener("click", evaluate);
 
     textarea.addEventListener("keydown", function handler(e) {
-      if (e.key === "Enter" && !e.shiftKey) {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing && textarea.selectionStart === textarea.value.length) {
         const val = textarea.value;
         const cursorPos = textarea.selectionStart;
         const beforeCursor = val.slice(0, cursorPos);
         if (beforeCursor.split("\n").pop().trim() === "") {
           e.preventDefault();
-          textarea.removeEventListener("keydown", handler);
           evaluate();
         }
       }
@@ -1893,29 +1883,35 @@ function challengeEssay(r) {
     let submitted = false;
     function evaluate() {
       if (submitted) return;
+      if (!textarea.value.trim()) {
+        resultEl.textContent = "Write something before you submit. Your draft stays here while you work.";
+        textarea.focus();
+        announce(resultEl.textContent);
+        return;
+      }
       submitted = true;
       textarea.disabled = true;
       submit.disabled = true;
       const text = textarea.value.trim();
-      if (text.length > 50) {
-        resultEl.innerHTML = `<div class="game-message msg-success">Outstanding! You have completed your final essay challenge!<br>You have grown so much as a writer. Be proud!</div>`;
+      if (text.split(/[.!?]+/).filter(part => part.trim()).length >= 4) {
+        resultEl.innerHTML = `<div class="game-message msg-success">Outstanding! You finished your reflection. Pick one sentence you would like to remember and read it aloud.</div>`;
       } else {
-        resultEl.innerHTML = `<p>Thank you for your essay! Every word you write makes you better.</p>`;
+        resultEl.innerHTML = `<p>You made a start. Next time, add an example of a word or sentence you found tricky.</p>`;
       }
-      announce("Essay received! Outstanding work!");
+      announce(resultEl.textContent);
+      AudioFX.play("correct");
       resolve(true);
     }
 
     submit.addEventListener("click", evaluate);
 
     textarea.addEventListener("keydown", function handler(e) {
-      if (e.key === "Enter" && !e.shiftKey) {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing && textarea.selectionStart === textarea.value.length) {
         const val = textarea.value;
         const cursorPos = textarea.selectionStart;
         const beforeCursor = val.slice(0, cursorPos);
         if (beforeCursor.split("\n").pop().trim() === "") {
           e.preventDefault();
-          textarea.removeEventListener("keydown", handler);
           evaluate();
         }
       }
@@ -1950,13 +1946,19 @@ function challengeChoiceMoment(r) {
     const resultEl = el("div");
     root.appendChild(resultEl);
 
-    const hintEl = el("div", { className: "keyboard-hint" }, "Use UP/DOWN to choose, ENTER to select. Either path continues forward.");
+    const hintEl = el("div", { className: "keyboard-hint" }, "Use Up or Down to choose, then Enter. This story choice does not affect your score.");
     root.appendChild(hintEl);
 
+    btns.forEach((button, index) => button.addEventListener("focus", () => {
+      btns[selected].classList.remove("selected");
+      selected = index;
+      button.classList.add("selected");
+    }));
     btns[0].focus();
     announce(`A moment of choice. ${r.prompt}`);
 
     function onKey(e) {
+      if (e.target.closest?.("#audio-panel")) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         btns[selected].classList.remove("selected");
@@ -1981,9 +1983,11 @@ function challengeChoiceMoment(r) {
     }
     document.addEventListener("keydown", onKey);
 
-    function finish(_value) {
-      resultEl.innerHTML = `<div class="game-message msg-info">${r.result}</div>`;
-      announce(r.result);
+    function finish(value) {
+      const response = r.responses[value];
+      btns.forEach(button => { button.disabled = true; });
+      resultEl.appendChild(el("div", { className: "game-message msg-info" }, response));
+      announce(response);
       resolve(true);
     }
     function cleanup() { document.removeEventListener("keydown", onKey); }
@@ -1992,6 +1996,7 @@ function challengeChoiceMoment(r) {
 
 /* ---------- Screen: Scene Cleared -------------------------------------- */
 function screenSceneCleared(scene) {
+  AudioFX.play("scene");
   const root = clearRoot();
   const screen = el("div", { className: "screen" });
   screen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, `${scene.name} Cleared`)));
@@ -2034,9 +2039,9 @@ function screenLevelComplete(lv, data, scenes) {
       prose.appendChild(el("p", {}, "Review these mistakes before trying again:"));
       const list = el("ul", { className: "achievement-list" });
       for (const round of s.missedRounds) {
-        const question = round.prompt || round.wrong || round.words || "Practice item";
+        const question = round.hint && round.type === "spell" ? round.hint : round.prompt || round.wrong || round.words || "Practice item";
         const answer = round.answer || round.right || "Review the explanation shown after the question";
-        list.appendChild(el("li", {}, `${question} — correct answer: ${answer}`));
+        list.appendChild(el("li", {}, `${question} — correct answer: ${answer}. ${roundExplanation(round)}`));
       }
       prose.appendChild(list);
     }
@@ -2050,38 +2055,42 @@ function screenLevelComplete(lv, data, scenes) {
   }
 
   screen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, `Level ${lv} Mastered!`)));
+  AudioFX.play("levelup");
 
   const prose = el("div", { className: "prose" });
-  prose.innerHTML = `<p>You got ${s.levelCorrect} out of ${totalRounds} right! That's ${pct}%</p>
-    <p>Gems this level: ${s.levelGems}<br>Total gems: ${GameState.gems}<br>
-    Longest streak: ${GameState.progress.best_streak} in a row!</p>`;
+  const summary = lv >= 13
+    ? "You completed the writing prompts. This score reflects participation, not a grammar grade."
+    : `You got ${s.levelCorrect} out of ${totalRounds} right (${pct}%).`;
+  prose.appendChild(el("p", {}, summary));
 
   // Treasure chest
   const bonus = lv * 25;
   GameState.addGems(bonus);
   s.levelGems += bonus;
-  prose.innerHTML += `<div class="reward-box">
-    <p>You open a treasure chest!</p>
-    <div class="reward-amount">+${bonus} bonus gems</div>`;
+  const chest = el("div", { className: "reward-box" },
+    el("p", {}, "You open a treasure chest!"),
+    el("div", { className: "reward-amount" }, `+${bonus} bonus gems`));
   if (lv % 2 === 0) {
     GameState.progress.focus_tokens++;
-    prose.innerHTML += `<p>Inside the chest you also find a Focus Crystal — a shard of concentrated word-magic. It can give you a second chance on a hard challenge.</p>`;
+    chest.appendChild(el("p", {}, "You also earned a Focus Crystal. Use it to retry a missed answer once."));
   }
-  prose.innerHTML += `</div>`;
+  prose.appendChild(chest);
+  prose.appendChild(el("p", {}, `Gems this level including the chest: ${s.levelGems}. Total gems: ${GameState.gems}. Best streak: ${GameState.progress.best_streak}.`));
 
   if (!GameState.completed.includes(lv)) {
     GameState.completed.push(lv);
   }
 
   // Achievements
-  const achMap = {1:"first_steps",3:"village_master",6:"forest_guide",9:"mountain_climber",12:"tower_scholar",15:"kingdom_scribe"};
-  if (achMap[lv]) s.newAchievements = [...new Set([...s.newAchievements, achMap[lv]])];
-  if (s.levelCorrect === totalRounds) s.newAchievements.push("perfect_round");
-
-  if (s.streakAfterWrong >= 3) s.newAchievements.push("comeback");
+  if (lv === 1) s.newAchievements.push("first_steps");
+  for (const [index, achievement] of ["village_master", "forest_guide", "mountain_climber", "tower_scholar"].entries()) {
+    if ([1, 2, 3].every(n => GameState.completed.includes(index * 3 + n))) s.newAchievements.push(achievement);
+  }
+  if (GameState.completed.length === 15) s.newAchievements.push("kingdom_scribe");
+  if (lv < 13 && s.levelCorrect === totalRounds) s.newAchievements.push("perfect_round");
 
   // Actually grant them
-  const granted = [];
+  const granted = [...(s.earnedStreaks || [])];
   for (const a of [...new Set(s.newAchievements)]) {
     if (GameState.grant(a)) granted.push(a);
   }
@@ -2117,7 +2126,7 @@ function screenLevelComplete(lv, data, scenes) {
   const trialAnnouncement = newlyEligible.length
     ? ` New bonus trial available: ${newlyEligible.map(([, data]) => data.name).join("; ")}. Visit the Crystal Enchanter's workshop to unseal it with gems.`
     : "";
-  announce(`Level ${lv} complete! You got ${s.levelCorrect} out of ${totalRounds} right.${achievementAnnouncement}${trialAnnouncement}`);
+  announce(`Level ${lv} complete! ${summary} You earned ${s.levelGems} gems including the chest.${achievementAnnouncement}${trialAnnouncement}`);
   return waitPrompt().then(() => true);
 }
 
@@ -2132,7 +2141,7 @@ function screenGuideFarewell(guideName, text) {
   });
   screen.appendChild(prose);
   root.appendChild(screen);
-  announce(guideName);
+  announce(`${guideName}. ${text}`);
   return waitPrompt();
 }
 
@@ -2152,32 +2161,15 @@ function getTrialWordPool(difficulty) {
   if (difficulty === "hard") maxRealmCount = availableRealms.length;
   const allowedRealms = new Set(availableRealms.slice(0, maxRealmCount));
 
-  const words = [];
-  for (const lv of Object.keys(LEVEL_DATA).map(Number)) {
-    const level = LEVEL_DATA[lv];
-    if (!allowedRealms.has(level.realm)) continue;
+  // Only actual vocabulary words can be recalled as one space-separated token.
+  const words = new Set();
+  for (const level of Object.values(LEVEL_DATA)) {
+    if (!allowedRealms.has(level.realm) && level.realm !== REALM_ORDER[0]) continue;
     for (const round of level.rounds) {
-      if (round.answer) words.push(String(round.answer).toLowerCase());
-      if (round.right) {
-        words.push(...String(round.right).toLowerCase().match(/[a-z']+/g) || []);
-      }
-      if (round.options) {
-        for (const option of round.options) {
-          const raw = Array.isArray(option) ? option[0] : option;
-          words.push(...String(raw).toLowerCase().match(/[a-z']+/g) || []);
-        }
-      }
+      if (round.type === "spell" && /^[a-z]+$/i.test(round.answer)) words.add(round.answer.toLowerCase());
     }
   }
-
-  const unique = [];
-  const seen = new Set();
-  for (const word of words) {
-    if (word.length < 3 || seen.has(word)) continue;
-    seen.add(word);
-    unique.push(word);
-  }
-  return unique;
+  return [...words];
 }
 
 function getTrialReward(baseReward) {
@@ -2206,311 +2198,191 @@ function shuffle(array) {
   return copy;
 }
 
-function showTrialInstructions(title, instructions, buttonText = "Start Trial") {
+function showTrialInstructions(title, instructions, buttonText) {
   const root = clearRoot();
   const screen = el("div", { className: "screen" });
   screen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, `${title}: How to Play`)));
-  const prose = el("div", { className: "prose" });
-  for (const instruction of instructions) {
-    prose.appendChild(el("p", {}, instruction));
-  }
-  screen.appendChild(prose);
-  const button = el("button", { className: "btn btn-primary", style: "display:block;margin:1rem auto;" }, buttonText);
-  screen.appendChild(button);
+  const rules = el("ol", { className: "trial-guide" });
+  for (const instruction of instructions) rules.appendChild(el("li", {}, instruction));
+  screen.appendChild(rules);
   root.appendChild(screen);
-  button.focus();
-  announce(`${title}. How to play. ${instructions.join(" ")} Activate ${buttonText} when you are ready.`);
-  return new Promise((resolve) => button.addEventListener("click", resolve, { once: true }));
+  const message = `${title}. ${instructions.join(" ")} Choose ${buttonText} when ready.`;
+  return new Promise(resolve => {
+    const start = el("button", { className: "btn btn-primary", onClick: () => resolve(true) }, buttonText);
+    screen.appendChild(el("div", { className: "trial-actions" }, start,
+      el("button", { className: "btn", onClick: () => announce(message) }, "Repeat instructions"),
+      el("button", { className: "btn", onClick: () => resolve(false) }, "Back to Bonus Trials")));
+    screen.addEventListener("keydown", event => {
+      if (event.key === "Escape") resolve(false);
+    });
+    start.focus();
+    announce(message);
+  });
+}
+
+function trialWords(text) {
+  return text.toLowerCase().trim().split(/\s+/).filter(Boolean);
+}
+
+function wordFeedback(expected, typed) {
+  const i = expected.findIndex((word, index) => word !== typed[index]);
+  if (i < 0) return typed.length > expected.length ? `Stop after word ${expected.length}. You typed an extra word.` : "";
+  if (i >= typed.length) return `Word ${i + 1} is missing. It was “${expected[i]}”.`;
+  return `Check word ${i + 1}. You typed “${typed[i]}”. The word was “${expected[i]}”.`;
+}
+
+function sentenceRule(round) {
+  const ending = round.right.endsWith("?") ? "Finish with a question mark." : "Finish with a period.";
+  const comma = round.right.includes(",") ? ` Put a comma after “${round.right.split(",")[0].split(" ").pop()}”.` : "";
+  return `${ending}${comma} Capital letters do not affect your score.`;
+}
+
+function sameSentence(a, b) {
+  const normalize = text => text.trim().toLowerCase().replace(/’/g, "'").replace(/\s+/g, " ");
+  return normalize(a) === normalize(b);
 }
 
 async function playWordSimon() {
-  const difficulty = await buildMenu(
-    "Word Simon",
-    [
-      ["Easy - 3 words from early realms", "easy"],
-      ["Medium - 4 words from explored realms", "medium"],
-      ["Hard - 5 words from across your journey", "hard"],
-    ],
-    "bonus trials",
-    "Memorize a spoken-looking sequence, then type it back in the same order."
-  );
+  const difficulty = await buildMenu("Word Simon", [
+    ["Easy — 3 words", "easy"], ["Medium — 4 words", "medium"], ["Hard — 5 words", "hard"],
+  ], "bonus trials", "Study a list. Hide it. Type it from memory. There is no timer.");
   if (!difficulty) return;
-
   const count = { easy: 3, medium: 4, hard: 5 }[difficulty];
-  await showTrialInstructions("Word Simon", [
-    `You will study ${count} words, then the sequence will be hidden.`,
-    "Remember every word in its original order. Type the words separated by spaces.",
-    "Spelling and word order must both be exact. Press Enter in the answer field or activate Submit Sequence. Press Escape from the answer field to leave the trial.",
-    "A correct sequence earns gems.",
+  const reward = getTrialReward(20 + count * 5);
+  const ready = await showTrialInstructions("Word Simon", [
+    `Study ${count} words for as long as you like. Choose Continue to hide them.`,
+    "Type the words from memory with spaces between them. For example, for sun, cat, red, type “sun cat red”.",
+    "Spelling and word order must both be exact. Capital letters do not matter.",
+    `Press Enter or choose Submit Sequence to earn ${reward} gems for a match. Choose Leave Trial or press Escape to exit.`,
   ], "Start Word Simon");
-
-  const pool = getTrialWordPool(difficulty);
-  const sequence = shuffle(pool).slice(0, count);
-
-  {
-    const root = clearRoot();
-    const screen = el("div", { className: "screen" });
-    screen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "Word Simon")));
-    const prose = el("div", { className: "prose" });
-    prose.appendChild(el("p", {}, BONUS_GAMES.simon.flavor));
-    prose.appendChild(el("p", {}, "Study this sequence, then continue and type it back exactly."));
-    prose.appendChild(el("div", { className: "game-message msg-info" }, sequence.join("  -  ")));
-    screen.appendChild(prose);
-    root.appendChild(screen);
-    announce(`Word Simon sequence. ${sequence.join(", ")}`);
-    await waitPrompt("Activate the Continue button when you are ready to type the sequence.");
-  }
-
-  return new Promise((resolve) => {
-    const root = clearRoot();
-    const screen = el("div", { className: "screen" });
-    screen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "Repeat the Sequence")));
-    screen.appendChild(el("div", { className: "prose" }, el("p", {}, "Type the words separated by spaces.")));
-    const input = el("input", {
-      type: "text",
-      className: "challenge-input",
-      autocomplete: "off",
-      "aria-label": "Type the Word Simon sequence",
-      placeholder: "word1 word2 word3",
-    });
-    const submit = el("button", { className: "btn btn-primary" }, "Submit Sequence");
-    screen.appendChild(input);
-    screen.appendChild(submit);
-    root.appendChild(screen);
-    input.focus();
-
-    function finish() {
-      const typed = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const correct = typed.length === sequence.length && typed.every((word, index) => word === sequence[index]);
-      const reward = getTrialReward(20 + count * 5);
-
-      const out = clearRoot();
-      const resultScreen = el("div", { className: "screen" });
-      resultScreen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "Word Simon Result")));
-      const prose = el("div", { className: "prose" });
-      if (correct) {
-        GameState.addGems(reward);
-        GameState.save();
-        prose.appendChild(el("div", { className: "game-message msg-success" }, `Perfect recall. You earn ${reward} gems.`));
-      } else {
-        prose.appendChild(el("div", { className: "game-message msg-error" }, "The chamber's echoes fade. That was not the exact sequence."));
-      }
-      prose.appendChild(el("p", {}, `Correct sequence: ${sequence.join(" ")}`));
-      resultScreen.appendChild(prose);
-      out.appendChild(resultScreen);
-      announce(correct
-        ? `Word Simon cleared. You earned ${reward} gems. Activate Continue to return to Bonus Trials.`
-        : `Word Simon failed. The correct sequence was ${sequence.join(", ")}. Activate Continue to return to Bonus Trials.`);
-      waitPrompt().then(resolve);
-    }
-
-    submit.addEventListener("click", finish);
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        finish();
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        resolve();
-      }
-    });
+  if (!ready) return;
+  const sequence = shuffle(getTrialWordPool(difficulty)).slice(0, count);
+  const screen = el("div", { className: "screen" });
+  clearRoot().appendChild(screen);
+  screen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "Word Simon")));
+  if (!GameState.directPractice) screen.appendChild(el("p", {}, BONUS_GAMES.simon.flavor));
+  screen.appendChild(el("div", { className: "game-message msg-info" }, sequence.join("  -  ")));
+  screen.appendChild(el("p", {}, "Continue hides these words. Type them from memory on the next screen."));
+  const message = `Remember these words. ${sequence.join(", ")}. Choose Continue to hide them.`;
+  const proceed = await new Promise(resolve => {
+    const next = el("button", { className: "btn btn-primary", onClick: () => resolve(true) }, "Continue");
+    screen.appendChild(el("div", { className: "trial-actions" }, next,
+      el("button", { className: "btn", onClick: () => announce(message) }, "Repeat words"),
+      el("button", { className: "btn", onClick: () => resolve(false) }, "Leave Trial")));
+    screen.addEventListener("keydown", event => { if (event.key === "Escape") resolve(false); });
+    next.focus();
+    announce(message);
   });
+  if (proceed) await trialAnswer({ id: "simon", sequence, reward, action: "Submit Sequence",
+    prompt: `Type all ${count} words from memory, in order, with spaces between them.` });
 }
 
 async function playTypingBomb() {
-  const difficulty = await buildMenu(
-    "Typing Bomb",
-    [
-      ["Easy - 3 words", "easy"],
-      ["Medium - 4 words", "medium"],
-      ["Hard - 5 words", "hard"],
-    ],
-    "bonus trials",
-    "Type a chain of words before the fuse burns down. Speed and accuracy both matter."
-  );
+  const difficulty = await buildMenu("Typing Bomb", [
+    ["Easy — 3 words", "easy"], ["Medium — 4 words", "medium"], ["Hard — 5 words", "hard"],
+  ], "bonus trials", "Copy the list before time runs out. The words stay on the screen.");
   if (!difficulty) return;
-
-  const pool = getTrialWordPool(difficulty);
-  const config = {
-    easy: { count: 3, seconds: Math.max(12, 18 - getProgressTier()) },
-    medium: { count: 4, seconds: Math.max(16, 22 - getProgressTier()) },
-    hard: { count: 5, seconds: Math.max(20, 26 - getProgressTier()) },
-  }[difficulty];
-
-  await showTrialInstructions("Typing Bomb", [
-    `After you activate Start Typing Bomb, the timer begins and you will have ${config.seconds} seconds.`,
-    `Type all ${config.count} displayed words in their original order, separated by spaces. Spelling and order must be exact.`,
-    "Press Enter in the answer field or activate Cut the Fuse before time expires. Press Escape from the answer field to leave the trial.",
-    "A correct sequence submitted in time earns gems.",
+  const count = { easy: 3, medium: 4, hard: 5 }[difficulty];
+  const seconds = 18 + (count - 3) * 4 - getProgressTier();
+  const reward = getTrialReward(25 + count * 5);
+  const ready = await showTrialInstructions("Typing Bomb", [
+    `When you choose Start Typing Bomb, the timer begins. You have ${seconds} seconds to copy ${count} words.`,
+    "Use spaces between words. For example, type “sun cat red”. Keep the spelling and order. Capital letters do not matter.",
+    "The list stays on screen. Repeat words reads it again without stopping the clock.",
+    `Press Enter or choose Cut the Fuse before time runs out. A match earns ${reward} gems. Choose Leave Trial or press Escape to exit.`,
   ], "Start Typing Bomb");
-
-  const sequence = shuffle(pool).slice(0, config.count);
-
-  return new Promise((resolve) => {
-    const root = clearRoot();
-    const screen = el("div", { className: "screen" });
-    screen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "Typing Bomb")));
-    const prose = el("div", { className: "prose" });
-    prose.appendChild(el("p", {}, BONUS_GAMES.bomb.flavor));
-    prose.appendChild(el("p", {}, `Type these words in order within ${config.seconds} seconds:`));
-    prose.appendChild(el("div", { className: "game-message msg-info" }, sequence.join("  -  ")));
-    const timerEl = el("div", { className: "game-message msg-neutral" }, `Time left: ${config.seconds}s`);
-    prose.appendChild(timerEl);
-    screen.appendChild(prose);
-    const input = el("input", {
-      type: "text",
-      className: "challenge-input",
-      autocomplete: "off",
-      "aria-label": "Type the Typing Bomb sequence",
-      placeholder: "word1 word2 word3",
-    });
-    const submit = el("button", { className: "btn btn-primary" }, "Cut the Fuse");
-    screen.appendChild(input);
-    screen.appendChild(submit);
-    root.appendChild(screen);
-    input.focus();
-    announce(`Typing Bomb. ${config.seconds} seconds. Sequence: ${sequence.join(", ")}`);
-
-    const startedAt = Date.now();
-    let done = false;
-    const timerId = setInterval(() => {
-      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-      const left = Math.max(0, config.seconds - elapsed);
-      timerEl.textContent = `Time left: ${left}s`;
-      if (left <= 0) finish(true);
-    }, 250);
-
-    function finish(timedOut = false) {
-      if (done) return;
-      done = true;
-      clearInterval(timerId);
-
-      const elapsedSeconds = (Date.now() - startedAt) / 1000;
-      const typed = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const correct = !timedOut &&
-        typed.length === sequence.length &&
-        typed.every((word, index) => word === sequence[index]) &&
-        elapsedSeconds <= config.seconds;
-      const reward = getTrialReward(25 + config.count * 5);
-
-      const out = clearRoot();
-      const resultScreen = el("div", { className: "screen" });
-      resultScreen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "Typing Bomb Result")));
-      const resultProse = el("div", { className: "prose" });
-      if (correct) {
-        GameState.addGems(reward);
-        GameState.save();
-        resultProse.appendChild(el("div", { className: "game-message msg-success" }, `Fuse cut in time. You earn ${reward} gems.`));
-      } else if (timedOut) {
-        resultProse.appendChild(el("div", { className: "game-message msg-error" }, "The fuse burned out before you finished. The gnome resets the machine with a sigh."));
-      } else {
-        resultProse.appendChild(el("div", { className: "game-message msg-error" }, "Close, but not exact. The bomb only accepts perfect word order."));
-      }
-      resultProse.appendChild(el("p", {}, `Correct sequence: ${sequence.join(" ")}`));
-      resultScreen.appendChild(resultProse);
-      out.appendChild(resultScreen);
-      announce(correct
-        ? `Typing Bomb cleared. You earned ${reward} gems. Activate Continue to return to Bonus Trials.`
-        : `Typing Bomb failed. The correct sequence was ${sequence.join(", ")}. Activate Continue to return to Bonus Trials.`);
-      waitPrompt().then(resolve);
-    }
-
-    submit.addEventListener("click", () => finish(false));
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        finish(false);
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        clearInterval(timerId);
-        resolve();
-      }
-    });
-  });
+  if (!ready) return;
+  const sequence = shuffle(getTrialWordPool(difficulty)).slice(0, count);
+  await trialAnswer({ id: "bomb", sequence, seconds, reward, action: "Cut the Fuse",
+    prompt: `Copy these ${count} words in order. Separate them with spaces.` });
 }
 
 async function playRobotReactor() {
-  const allowedRealms = new Set(getAvailableRealmsForTrials());
-  const orderRounds = [];
-  for (const lv of Object.keys(LEVEL_DATA).map(Number)) {
-    const level = LEVEL_DATA[lv];
-    if (!allowedRealms.has(level.realm)) continue;
-    for (const round of level.rounds) {
-      if (round.type === "order") orderRounds.push(round);
-    }
-  }
-  const chosen = orderRounds[Math.floor(Math.random() * orderRounds.length)];
-  if (!chosen) return;
-
-  await showTrialInstructions("Robot Reactor", [
-    "You will receive scrambled words. Rearrange them into one complete sentence and type every word in the correct order.",
-    "Capitalization does not matter, but the words and punctuation must match the expected sentence.",
-    "Press Enter in the answer field or activate Charge Reactor to submit. Press Escape from the answer field to leave the trial.",
-    "A correct sentence earns gems.",
+  const orders = Object.values(LEVEL_DATA).flatMap(level => level.rounds.filter(round => round.type === "order"));
+  const round = orders[Math.floor(Math.random() * orders.length)];
+  const reward = getTrialReward(35);
+  const ready = await showTrialInstructions("Robot Reactor", [
+    "Put the robot’s words in order. Use every word once. There is no timer.",
+    "For example, “open / gate / the” becomes “Open the gate.” Include the punctuation in the hint. Capital letters do not matter.",
+    `Press Enter or choose Charge Reactor. A matching sentence earns ${reward} gems. Choose Leave Trial or press Escape to exit.`,
   ], "Start Robot Reactor");
+  if (!ready) return;
+  await trialAnswer({ id: "robot", round, reward, action: "Charge Reactor",
+    prompt: `Make one sentence. ${round.hint} ${sentenceRule(round)}` });
+}
 
-  return new Promise((resolve) => {
-    const root = clearRoot();
-    const screen = el("div", { className: "screen" });
-    screen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "Robot Reactor")));
-    const prose = el("div", { className: "prose" });
-    prose.appendChild(el("p", {}, BONUS_GAMES.robot.flavor));
-    prose.appendChild(el("p", {}, "Give the robot one correctly ordered sentence to charge its core."));
-    prose.appendChild(el("div", { className: "game-message msg-info" }, `Scrambled command: ${chosen.words}`));
-    prose.appendChild(el("p", {}, `Hint: ${chosen.hint}`));
-    screen.appendChild(prose);
-    const input = el("input", {
-      type: "text",
-      className: "challenge-input",
-      autocomplete: "off",
-      "aria-label": "Type the correct Robot Reactor sentence",
-      placeholder: "Type the complete sentence",
-    });
-    const submit = el("button", { className: "btn btn-primary" }, "Charge Reactor");
-    screen.appendChild(input);
-    screen.appendChild(submit);
-    root.appendChild(screen);
-    input.focus();
-    announce(`Robot Reactor. Scrambled command: ${chosen.words}`);
-
-    function finish() {
-      const correct = input.value.trim().toLowerCase() === chosen.right.toLowerCase();
-      const reward = getTrialReward(35);
-      const out = clearRoot();
-      const resultScreen = el("div", { className: "screen" });
-      resultScreen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "Robot Reactor Result")));
-      const resultProse = el("div", { className: "prose" });
+function trialAnswer({ id, sequence, round, seconds, reward, action, prompt }) {
+  const { name, flavor } = BONUS_GAMES[id];
+  const screen = el("div", { className: "screen" });
+  const root = clearRoot();
+  root.appendChild(screen);
+  screen.appendChild(el("div", { className: "game-heading" }, el("h1", {}, name)));
+  if (!GameState.directPractice && round) screen.appendChild(el("p", {}, flavor));
+  screen.appendChild(el("p", {}, prompt));
+  const words = round ? round.words.split(" / ") : seconds ? sequence : null;
+  if (words) screen.appendChild(el("div", { className: "game-message msg-info" }, words.join("  -  ")));
+  const clock = el("div", { className: "game-message msg-neutral", role: "timer" }, `Time left: ${seconds}s`);
+  if (seconds) screen.appendChild(clock);
+  const input = el("input", { type: "text", className: "challenge-input", autocomplete: "off",
+    autocorrect: "off", spellcheck: "false", "aria-label": round ? "Type the correct Robot Reactor sentence" : `Type the ${name} sequence` });
+  screen.appendChild(input);
+  const actions = el("div", { className: "trial-actions" });
+  screen.appendChild(actions);
+  return new Promise(resolve => {
+    let done = false;
+    let timer;
+    const deadline = seconds ? performance.now() + seconds * 1000 : Infinity;
+    const timeLeft = () => Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    const read = () => announce([seconds ? `${timeLeft()} seconds left.` : "", words?.join(", "), prompt].filter(Boolean).join(" "));
+    function finish(leave = false) {
+      if (done) return;
+      done = true;
+      clearInterval(timer);
+      if (leave) { resolve(); return; }
+      const expired = performance.now() >= deadline;
+      const feedback = round
+        ? (sameSentence(input.value, round.right) ? "" : `Check your sentence. ${round.explain}`)
+        : wordFeedback(sequence, trialWords(input.value));
+      const correct = !expired && !feedback;
+      const success = { simon: "Perfect recall.", bomb: "Fuse cut in time.", robot: "The robot lights up." };
       if (correct) {
         GameState.addGems(reward);
         GameState.save();
-        resultProse.appendChild(el("div", { className: "game-message msg-success" }, `The core flares to life. You earn ${reward} gems.`));
-      } else {
-        resultProse.appendChild(el("div", { className: "game-message msg-error" }, "The robot chirps sadly. That command did not stabilize the reactor."));
       }
-      resultProse.appendChild(el("p", {}, `Correct command: ${chosen.right}`));
-      resultScreen.appendChild(resultProse);
-      out.appendChild(resultScreen);
-      announce(correct
-        ? `Robot Reactor cleared. You earned ${reward} gems. Activate Continue to return to Bonus Trials.`
-        : `Robot Reactor failed. The correct command was ${chosen.right}. Activate Continue to return to Bonus Trials.`);
+      const message = correct ? `${success[id]} You earn ${reward} gems.`
+        : expired ? "Time ran out. Submit before the clock reaches zero." : feedback;
+      const solution = round ? `Correct sentence: ${round.right}` : `Correct sequence: ${sequence.join(" ")}`;
+      const result = el("div", { className: "screen" },
+        el("div", { className: "game-heading" }, el("h1", {}, `${name} Result`)),
+        el("div", { className: correct ? "game-message msg-success" : "game-message msg-error" }, message));
+      if (!correct) result.appendChild(el("p", {}, `Your answer: ${input.value.trim() || "No answer"}`));
+      result.appendChild(el("p", {}, solution));
+      clearRoot().appendChild(result);
+      AudioFX.play(correct ? "correct" : "wrong");
+      announce(`${name}. ${message} ${correct ? "" : solution} Choose Continue to return to Bonus Trials.`);
       waitPrompt().then(resolve);
     }
-
-    submit.addEventListener("click", finish);
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        finish();
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        resolve();
-      }
+    actions.appendChild(el("button", { className: "btn btn-primary", onClick: () => finish() }, action));
+    if (words) actions.appendChild(el("button", { className: "btn", onClick() { input.focus(); read(); } }, "Repeat words"));
+    actions.appendChild(el("button", { className: "btn", onClick: () => finish(true) }, "Leave Trial"));
+    screen.addEventListener("keydown", event => {
+      if (event.isComposing) return;
+      if (event.key === "Escape") { event.preventDefault(); finish(true); }
+      if (event.key === "Enter" && event.target === input) { event.preventDefault(); finish(); }
     });
+    input.focus();
+    read();
+    if (seconds) timer = setInterval(() => {
+      const remaining = timeLeft();
+      clock.textContent = `Time left: ${remaining}s`;
+      if (!remaining) finish();
+    }, 100);
   });
 }
 
 /* ---------- Screen: Workshop ------------------------------------------- */
 async function screenWorkshop() {
+  AudioFX.setScene("tower");
   GameState.progress.workshop_visits++;
   GameState.save();
   const visits = GameState.progress.workshop_visits;
@@ -2559,6 +2431,7 @@ async function screenWorkshop() {
       GameState.progress.gems -= 30;
       GameState.progress.focus_tokens++;
       GameState.save();
+      AudioFX.play("crystal");
       const root = clearRoot();
       root.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "Focus Crystal Bound")));
       root.appendChild(el("div", { className: "prose" },
@@ -2602,6 +2475,7 @@ async function screenWorkshop() {
     GameState.progress.gems -= data.cost;
     GameState.progress.bonus_games.push(choice);
     GameState.save();
+    AudioFX.play("levelup");
     const root = clearRoot();
     root.appendChild(el("div", { className: "game-heading" }, el("h1", {}, "Trial Unsealed!")));
     root.appendChild(el("div", { className: "prose" },
@@ -2616,11 +2490,12 @@ async function screenWorkshop() {
 
 /* ---------- Screen: Bonus Trials --------------------------------------- */
 async function screenBonusTrials() {
+  AudioFX.setScene("trials");
   while (true) {
     const items = [];
     for (const [id, data] of Object.entries(BONUS_GAMES)) {
       if (GameState.progress.bonus_games.includes(id)) {
-        items.push([`${data.name} — enter the challenge`, id]);
+        items.push([`${data.name} — ${data.desc}`, id]);
       } else {
         const progress = getBonusGameProgress(data);
         const requirement = progress.levelComplete
@@ -2634,7 +2509,7 @@ async function screenBonusTrials() {
       "Bonus Trials — The Adventurer's Rest",
       items,
       "main menu",
-      "You duck into a cozy inn just off the main road. Travelers from every realm swap stories by the fire."
+      "Choose a game to see how to play. Unlock games at the Crystal Enchanter’s workshop."
     );
 
     if (!choice) return;

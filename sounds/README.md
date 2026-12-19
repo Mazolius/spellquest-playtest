@@ -1,32 +1,55 @@
-# Sounds
+# SpellQuest audio
 
-This directory is reserved for future sound effects and voice clips.
+The web game now generates its original music and sound effects in `js/audio.js`
+using Web Audio. No audio files, external libraries, services, or downloads are
+required, including when opening `index.html` directly.
 
-## Supported formats
-- `.mp3` (recommended — smallest file size, universal browser support)
-- `.ogg` (good alternative)
+## Music
 
-## Expected files (add as you create them)
-- `correct.mp3` — played on correct answer
-- `wrong.mp3` — played on incorrect answer
-- `levelup.mp3` — played on level completion
-- `menu_click.mp3` — played on menu navigation
+Seven eight-bar themes cover the main menu, five realms, and bonus trials.
+Each uses a plucked melody, soft chord tones, and bass, with different tempos
+and note patterns. The workshop uses the tower theme. Themes change at realm
+entry and when returning to the main menu; ordinary challenge changes keep the
+current music flowing. A short lookahead scheduler avoids gaps and drops missed
+time rather than replaying a backlog. Nodes disconnect after use; voices are capped.
 
-## Wiring up
-Edit `js/audio.js` and add entries to the `SOUNDS` map:
+## Effects
 
-```js
-const SOUNDS = {
-  correct:  "sounds/correct.mp3",
-  wrong:    "sounds/wrong.mp3",
-  levelup:  "sounds/levelup.mp3",
-};
-```
+- `menu`: quiet navigation tick.
+- `correct`: ascending answer chime, also used for accepted writing and trial success.
+- `wrong`: gentle descending cue, also used for unsuccessful bonus trials.
+- `crystal`: sparkling cue for buying or using a Focus Crystal.
+- `scene`: scene-cleared flourish.
+- `levelup`: treasure fanfare for mastering a level or purchasing a bonus trial.
 
-The game engine calls `AudioFX.play("correct")` and `AudioFX.play("wrong")`
-at the right moments — they're silent no-ops until the files exist.
+Calls are `AudioFX.play(id)` and `AudioFX.setScene(realmOrTheme)`. A newer feedback cue
+fades older effects. Rate-limited menu ticks let rewards finish. `AudioFX.stop()` silences
+both channels on Quit. No generated speech is added over the screen reader.
 
-## Voice clips
-For voice-over, add files like `intro.mp3`, `level1_intro.mp3` and call
-`AudioFX.speak(text)` from game.js. Currently speak() is a no-op — wire it
-to play pre-recorded clips or use the Web Speech API for TTS.
+## Controls and lifecycle
+
+Sound begins only after the player selects **Enable sound** under **Sound and
+music**. Music and effects have separate switches and volume sliders. Defaults
+are 25% music and 60% effects. **Mute all sound** stops both channels. All essential
+feedback remains text. Music softens to 28% of its selected level while an answer
+field is focused; screen-reader speech cannot be detected, so music can also be
+turned off independently. No claim is made of automatic screen-reader ducking.
+
+Preferences use `spellquest_audio` in localStorage, separate from progress and
+save exports. An enabled preference on reload still waits for a real interaction.
+Hidden pages stop their music scheduler and pending voices; returning restarts
+only if Web Audio is running, otherwise a further interaction retries resume.
+Missing Web Audio and rejected resume requests never prevent text gameplay.
+
+Gain envelopes and a compressor limit abrupt changes and simultaneous levels.
+The real Chrome check measures output, audibility, and headroom for representative
+theme-plus-fanfare combinations at full volume; it is not a guarantee of perceived
+loudness on every device. Real iPhone/headphone and screen-reader listening remain
+manual checks.
+
+## Validation
+
+`npm test` covers gameplay, opt-in, unsupported audio, preference normalization,
+and keyboard isolation. `node tests/audio.browser.mjs` runs real Chrome checks
+with `playwright-core` available. Set `SPELLQUEST_PLAYWRIGHT_PATH` to an existing
+installation if needed and `SPELLQUEST_BROWSER` to the Chrome/Chromium executable.

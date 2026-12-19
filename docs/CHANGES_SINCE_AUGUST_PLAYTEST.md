@@ -4,6 +4,22 @@ Kurt's feedback concerned the August 2026 web playtest. The legacy Python and Wi
 
 ## What changed
 
+### Version 3.2 · December 19, 2026
+
+- Shorter dialogue and a different response for each of the ten story options.
+- Each level explains its goal before play. Corrected spelling tips cover words such as “enough”, “house” and “rhythm”. Screen-reader labels spell out word choices.
+- Each mini-game shows an example, the reward and how to exit. Sequence games use single words and identify the first mismatch. Robot Reactor gives punctuation clues.
+- Touch controls for short answers and navigation. Empty writing stays editable. The results explain what earns writing credit.
+
+- Optional original music for the menu, five realms, and bonus trials.
+- Short cues for navigation, answers, writing submissions, crystals, scene
+  completion, treasure, and bonus-trial results/unlocks.
+- Persistent Sound and music controls with explicit opt-in, independent volumes,
+  and master mute. Music softens while typing and stops on hidden pages or Quit.
+- All feedback remains available as text; no game voice is layered over a screen reader.
+
+### Earlier web improvements
+
 - Continue and Begin instructions now describe focused button activation instead of implying that a global key always works.
 - Introductory keyboard instructions distinguish menus, buttons, typing fields, and screens that support Escape.
 - Achievement and bonus-trial unlocks receive clearer visual and screen-reader announcements.

@@ -1,6 +1,6 @@
-# SpellQuest web playtest guide
+# SpellQuest 3.2 player guide
 
-This guide describes the current web version of SpellQuest. The older Python and Windows builds are legacy versions and are not part of this test.
+[Play the 19 December 2026 update](https://mazolius.github.io/spellquest-playtest/). Look for SpellQuest 3.2 above the sound controls.
 
 ## Starting the game
 
@@ -16,11 +16,28 @@ Supported browsers include current versions of Chrome, Edge, Firefox, and Safari
 
 ## Controls and focus
 
+### Optional music and effects
+
+Open **Sound and music** above the game, then activate
+**Enable sound**. Use **Background music**, **Game sound effects**, and their
+separate volume sliders to choose your mix. **Preview reward sound** plays a
+treasure fanfare. **Mute all sound** stops both channels. Preferences are saved
+in this browser separately from game progress. An enabled setting on a later
+visit starts audio with your next interaction.
+
+Music changes with each realm and softens while typing. Hidden tabs and Quit
+stop playback. For screen-reader listening, lower music or switch it off;
+screen-reader speech itself cannot be detected. Sound is optional: results and
+instructions are always provided as text. Please test the mix with headphones
+and your usual screen reader, particularly on real iPhone/Safari hardware.
+
+### Game controls
+
 SpellQuest uses controls according to the current focus context:
 
 - In game menus, use **Up Arrow** and **Down Arrow** to move and **Enter** to choose.
 - When a button such as **Begin**, **Continue**, or **Submit** has focus, use **Enter** or **Space** to activate that button.
-- In a one-line answer field, type normally and press **Enter** to submit.
+- In a one-line lesson field, type normally and press **Enter** or choose **Submit Answer**.
 - In longer writing fields, use **Tab** to reach the visible submit button and activate it.
 - Use **Escape** only on screens that explicitly offer a way back or out.
 - Normal **Tab** and **Shift+Tab** navigation remains available.
@@ -63,7 +80,7 @@ The game contains 15 levels across five realms:
 4. **Tower of Eloquence**, Levels 10–12: precision vocabulary and sentence construction.
 5. **Kingdom of Fluent Writing**, Levels 13–15: paragraphs, stories, and reflective writing.
 
-A few mistakes are allowed. The required score rises with the curriculum and is announced on the level result screen. For short levels containing three or fewer long-form tasks, one missed task is allowed when possible.
+The level guide gives the target before you start. Aim for 6 of 8 correct in Levels 1–6 and 7 of 8 in Levels 7–12. Levels 13–15 give participation credit for writing. Enter a response for each prompt. The game checks length or keywords and offers suggestions. It cannot judge the quality of your ideas or grammar.
 
 If the mastery score is reached:
 
@@ -110,20 +127,22 @@ Each bonus trial requires both curriculum progress and gems. Meeting the level r
 
 - Requirement: master Level 3.
 - Cost: 60 gems.
-- Concept: memorize a sequence of words and type it back in exactly the same order, separated by spaces.
+- Study three to five words at your own pace. **Repeat words** announces the list through your screen reader. **Continue** hides it. Type the words in order with spaces and choose **Submit Sequence**.
 
 ### Typing Bomb
 
 - Requirement: master Level 6.
 - Cost: 75 gems.
-- Concept: type a displayed word sequence accurately before the timer expires.
+- Copy the list using spaces, then choose **Cut the Fuse** or press Enter. The list stays visible. **Repeat words** leaves the clock running.
 - The rules and exact time limit appear before play. The timer begins only after **Start Typing Bomb** is activated.
 
 ### Robot Reactor
 
 - Requirement: master Level 11, where sentence construction is taught.
 - Cost: 90 gems.
-- Concept: rearrange scrambled words and type the complete sentence in the correct order.
+- Use every word once. Include the punctuation given in the hint. Choose **Charge Reactor** or press Enter. There is no timer.
+
+All three games show the reward before you start. **Repeat instructions** sends the rules to your screen reader. **Leave Trial** or Escape exits an active game. Capitalization does not affect the result.
 
 The workshop and Bonus Trials menus state the required level, current level progress, total gem cost, current gems, and remaining gems.
 
@@ -163,6 +182,6 @@ Narrative choices never affect scores, streaks, gems, or mastery. Direct Practic
 
 Simple English changes instructions, hints, and feedback templates but never changes the expected answer or mastery requirement. Spelling feedback uses letters directly; grammar and sentence-order feedback shows the correct full sentence in concise wording.
 
-The optional placement check tests typed production rather than only word recognition. Its recommendation opens a starting point without pretending that earlier levels were completed. See [PRODUCT_DECISIONS.md](PRODUCT_DECISIONS.md).
+The optional placement check uses five typed answers. It opens a suggested starting point and leaves earlier levels available without marking them complete.
 
 Testers are invited to compare the available settings, judge the placement recommendation, and report where Simple English remains unclear or Direct Practice still contains unnecessary story text.
