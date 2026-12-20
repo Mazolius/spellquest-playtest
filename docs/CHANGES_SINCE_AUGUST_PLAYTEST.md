@@ -4,6 +4,10 @@ Kurt's feedback concerned the August 2026 web playtest. The legacy Python and Wi
 
 ## What changed
 
+### Version 3.2.2 · December 20, 2026
+
+Each of the seven scenes now has its own 16-bar theme. Listen for a clarinet dance in the village, flute calls in the forest and a slower return of the menu melody in the final writing levels. Marimba and bells are reserved for game feedback. The new music uses the same sound controls and works offline.
+
 ### Version 3.2.1 · December 19, 2026
 
 The seven original themes now use recorded harp, plucked cello, marimba and glockenspiel. Listen for a rising marimba chime on a correct answer, two low cello notes on a miss and a bell over the treasure fanfare. The recordings ship with the game. If they cannot load, the browser synthesizes the music and cues.

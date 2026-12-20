@@ -1,5 +1,34 @@
 # SpellQuest web playtest log
 
+## 20 December 2026 · Version 3.2.2
+
+[Play SpellQuest 3.2.2](https://mazolius.github.io/spellquest-playtest/) · [Release notes](https://github.com/Mazolius/spellquest-playtest/releases/tag/v3.2.2) · [Player guide](CURRENT_WEB_PLAYTEST_GUIDE.md)
+
+### Soundtrack review
+
+In Chrome recordings of 3.2.1 the harp suited the story, but the same four bars returned in every eight-bar loop. In the village and trials the marimba tune could sound like a correct answer. Bell doubling in the mountain and tower also competed with rewards.
+
+Each of the seven scenes now has its own 16-bar theme. Listen for a clarinet dance in the village, flute calls in the forest and a slower return of the menu melody in the final writing levels. Marimba and bells are reserved for game feedback.
+
+| Where | What to listen for |
+| --- | --- |
+| Main menu | A rising fourth on flute over picked harp, answered by clarinet |
+| Village of Letters | A lilting 6/8 dance with light plucked bass |
+| Forest of Sounds | Long flute calls with rests for the harp to answer |
+| Mountain of Mastery | A steady two-beat bass under wide harp intervals |
+| Tower of Eloquence and workshop | A quiet three-beat pattern in D minor |
+| Kingdom of Fluent Writing | A slower version of the opening motif with longer pauses |
+| Bonus trials | Offbeat harp and clarinet phrases without a ticking countdown |
+
+Three new [CC0 instrument recordings](../sounds/README.md) add flute, clarinet and bowed cello. After listening to the first mix, we lowered the bowed bass and left it out of alternating bars in the village and trials. A short room effect softens the melody. The six feedback sounds stay clear of that effect. Music still softens when an answer field has focus. Save data, audio preferences and gameplay are unchanged.
+
+### Verification on 20 December
+
+- Listened to Chrome recordings of all seven scenes before and after the rewrite, including answer cues over the new music and the ends of the new themes.
+- All 44 automated checks passed. A scripted Chrome playthrough completed 15 levels and all three trials, then restored progress after reload without page errors.
+- Chrome verified the new instrument buffers in the village and forest, all six cues, separate volume controls, typing, mute, hiding the page, Quit and synthesized playback with the samples blocked. In a full-volume spot check the highest sampled peak across the seven theme and fanfare combinations was 0.2863, where 1 is full scale.
+- Phone and live screen-reader testing remains open. Can you distinguish a correct answer from the music, and is the balance comfortable through a long writing task? Tell us your device, browser, speech settings and which realm you played.
+
 ## 19 December 2026 · Versions 3.2.0 and 3.2.1
 
 [Play SpellQuest](https://mazolius.github.io/spellquest-playtest/) · [Player guide](CURRENT_WEB_PLAYTEST_GUIDE.md) · [Changes since the August web playtest](CHANGES_SINCE_AUGUST_PLAYTEST.md)

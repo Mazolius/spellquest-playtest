@@ -1,12 +1,12 @@
-# SpellQuest 3.2.1
+# SpellQuest 3.2.2
 
-**New web playtest · 19 December 2026** · [Release notes](https://github.com/Mazolius/spellquest-playtest/releases/tag/v3.2.1)
+**New web playtest · 20 December 2026** · [Release notes](https://github.com/Mazolius/spellquest-playtest/releases/tag/v3.2.2)
 
-[Play SpellQuest 3.2.1](https://mazolius.github.io/spellquest-playtest/)
+[Play SpellQuest 3.2.2](https://mazolius.github.io/spellquest-playtest/)
 
 [Detailed playtest log](docs/PLAYTEST_LOG.md) · [Player guide](docs/CURRENT_WEB_PLAYTEST_GUIDE.md)
 
-The seven original themes now use recorded harp, plucked cello, marimba and glockenspiel. Listen for a rising marimba chime on a correct answer, two low cello notes on a miss and a bell over the treasure fanfare. [Audio credits](sounds/README.md)
+Each of the seven scenes now has its own 16-bar theme. Listen for a clarinet dance in the village, flute calls in the forest and a slower return of the menu melody in the final writing levels. Marimba and bells are reserved for game feedback. Listen for a rising chime on a correct answer and two low cello notes on a miss. [Audio credits](sounds/README.md)
 
 The five guides have new dialogue. Try the baker’s rhyme or the smith’s story in the village. Each of the ten choices now gets its own reply, with the same score either way.
 

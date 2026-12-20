@@ -16,16 +16,76 @@ const AudioFX = (() => {
     }
   } catch (_) { /* A blocked preference store must not block play. */ }
 
-  // Original eight-bar themes: plucked melody, warm triads, quiet bass.
-  // MIDI pitches and half-beat melody steps; null is a deliberate rest.
+  // One character per eighth note. Capitals start at C4, lower case at C5.
+  // '-' holds the previous note and '.' leaves space. Each line is a four-bar phrase.
+  const pitches = { C: 60, D: 62, E: 64, F: 65, G: 67, A: 69, B: 71, c: 72, d: 74, e: 76, f: 77, g: 79 };
+  // Bass followed by three close harp voices. Keep the high bells for game feedback.
+  const chords = {
+    C:  [48, 55, 60, 64], Em: [52, 55, 59, 64], Am: [45, 57, 60, 64],
+    F:  [41, 57, 60, 65], Dm: [50, 57, 62, 65], G:  [43, 55, 59, 62],
+    Cg: [43, 55, 60, 64], Gs: [43, 55, 60, 62], Fa: [45, 53, 60, 65],
+  };
+  // In the accompaniment, b plucks the bass and 1-3 pick the chord voices.
+  function score(bpm, pattern, harmony, phrases) {
+    const bars = [];
+    const sequence = harmony.split(' ');
+    for (const [instrument, line] of phrases) {
+      for (const tune of line.split(' ')) {
+        bars.push({ instrument, tune, chord: chords[sequence[bars.length]] });
+      }
+    }
+    return { bpm, pattern, bars };
+  }
   const themes = {
-    menu: { bpm: 84, root: 60, chords: [0, 5, 9, 7], melody: [12, null, 16, 19, null, 16, 14, null, 12, 16, 19, null, 21, null, 19, null] },
-    village: { bpm: 96, root: 60, chords: [0, 5, 7, 0], melody: [12, 16, null, 19, 16, null, 14, 12, 17, null, 16, 14, 12, null, 7, null] },
-    forest: { bpm: 76, root: 62, chords: [9, 5, 0, 7], melody: [21, null, 19, null, 16, 14, null, 16, 17, null, 21, 19, null, 16, null, null] },
-    mountain: { bpm: 88, root: 55, chords: [0, 7, 9, 5], melody: [12, null, 19, null, 24, 23, 19, null, 21, null, 19, 16, 14, null, 19, null] },
-    tower: { bpm: 72, root: 65, chords: [9, 5, 0, 7], melody: [16, null, 19, 23, null, 24, null, 19, 17, null, 16, null, 14, 16, null, null] },
-    kingdom: { bpm: 92, root: 60, chords: [0, 9, 5, 7], melody: [12, 16, 19, null, 24, null, 23, 19, 21, null, 19, 17, 16, 14, 12, null] },
-    trials: { bpm: 108, root: 62, chords: [0, 5, 9, 7], melody: [12, null, 19, 16, 14, null, 19, null, 16, 19, null, 21, 19, 16, 14, null] },
+    // A little upward fourth opens the map and returns in the final realm.
+    menu: score(90, 'b.12.3.2', 'C G Am F C Em F Gs Am Em F C Dm Fa G C', [
+      ['flute',    '..Gc--d- B---G-.. A--GE-G- F---....'],
+      ['harp',     'E-G.c--d e--dB-.. c--AG-F- G---..D-'],
+      ['clarinet', 'E--Ac-A- G---B-.. A--G.F-A G---E-..'],
+      ['flute',    'F-A.d--- c--AG-.. B--dG-B- c----...'],
+    ]),
+    // A skipping village dance in two groups of three.
+    village: score(116, 'b.13.2', 'C C F G C Am Dm G F C G Am Dm G C C', [
+      ['clarinet', 'E-Gc-G E-DC.. F-Ac-A G--D..'],
+      ['harp',     'G-ec-G A-cE.. F-AD-F G--..G'],
+      ['flute',    'c--A-G E-Gc.. d-BG-B c--A..'],
+      ['clarinet', 'A-FD-F G-DB-D E--G-E C--...'],
+    ]),
+    // Long flute calls with space for the harp to answer.
+    forest: score(77, 'b.2.3.', 'Am Em F C Dm Am G Em F G Am Em Dm F Em Am', [
+      ['flute',    'A---c- B--... ..Ac-e G---..'],
+      ['harp',     'F-A.d- c---A- B-d.G- E-....'],
+      ['flute',    '..ce-f d---G- A---.. ......'],
+      ['clarinet', 'D--E-F A--.G- E---D- E--...'],
+    ]),
+    // Open fifths, then a higher answer on the ridge.
+    mountain: score(95, 'b..1b.3.', 'G Dm F C G Am F G C G Am F Cg Dm F G', [
+      ['harp',     'G---d--G A---F-.. A-c-f--c e---....'],
+      ['clarinet', 'D---G--D E-A-G-.. F--AC-F- G---....'],
+      ['flute',    'G-c-e--- d---B-.. c---E-A- c----...'],
+      ['harp',     'G--ce--c d---A-.. F-A-c--A G---..D-'],
+    ]),
+    // A quiet triple-time puzzle for the tower and workshop.
+    tower: score(82, 'b.2.1.', 'Dm Am Em Dm F C G Am Dm F C Em Dm Am G Dm', [
+      ['harp',     'D-A..F E--A.. B-G.E- D---..'],
+      ['flute',    '..Ac-- G--E.. D-G.B- A---..'],
+      ['harp',     'A-d..A c-A.F- E--G.c B---..'],
+      ['clarinet', 'F--.A- E-C.E- G--.E- D---..'],
+    ]),
+    // The map's fourth, stretched into a calmer phrase for long writing tasks.
+    kingdom: score(78, 'b..2.3..', 'C G Am F Dm G C C Fa Em Dm Gs F G C C', [
+      ['flute',    'G-c----- d---B-.. c---A-G- A----...'],
+      ['harp',     '..FA-d-- B--G.D-. E-G-c--- ........'],
+      ['clarinet', 'A---G--E G----... F---E-D- G----...'],
+      ['flute',    'A--Gc--- B---G-.. E--Gc--- ........'],
+    ]),
+    // Syncopated plucks keep the trials moving without a countdown sound.
+    trials: score(111, 'b.1..2.3', 'Am G Dm Am Am C Dm Em F C G Dm Am F Em Am', [
+      ['harp',     'A-.Ec-.A G-.DB-.. F-A..D-F E--A....'],
+      ['clarinet', 'E-.Ac-.A G-E..C.. D-.FA-G- E---..G-'],
+      ['harp',     'A-c..F-A G-.Ec-.. d-B..G-D F--A..D-'],
+      ['clarinet', 'C-.EA-.E F-.Ac-.. B-G..D-E A---....'],
+    ]),
   };
   const realms = ['Village of Letters', 'Forest of Sounds', 'Mountain of Mastery', 'Tower of Eloquence', 'Kingdom of Fluent Writing'];
   const cues = {
@@ -36,7 +96,7 @@ const AudioFX = (() => {
     scene: [[67, 0, .18, .08], [72, .12, .22, .08], [76, .24, .32, .07]],
     levelup: [[60, 0, .35, .08], [64, .12, .3, .08], [67, .24, .3, .08], [72, .4, .6, .10], [76, .4, .6, .055], [79, .4, .6, .045]],
   };
-  let context, musicBus, effectsBus, output;
+  let context, musicBus, effectsBus, output, room;
   let scene = 'menu', timer = null, step = 0, nextTime = 0, pending = null;
   let stopped = false, pageHidden = false, typing = false, lastCue = -Infinity;
   const voices = new Set();
@@ -54,7 +114,7 @@ const AudioFX = (() => {
     ramp(effectsBus.gain, settings.effects ? settings.effectsVolume / 100 : 0);
   }
   const buffers = new Map();
-  const levels = { harp: 1.65, cello: 1.3, marimba: 1.25, bell: 1.1 };
+  const levels = { harp: 1.65, cello: 1.3, marimba: 1.25, bell: 1.1, flute: .69, clarinet: .62, bowed: 1 };
   const cueInstruments = { menu: 'marimba', correct: 'marimba', wrong: 'cello', crystal: 'bell', scene: 'harp', levelup: 'harp' };
   function instrumentVoice(instrument, pitch) {
     const bank = window.SpellQuestInstruments;
@@ -82,6 +142,23 @@ const AudioFX = (() => {
     source.playbackRate.value = 2 ** ((pitch - sample.pitch) / 12);
     return source;
   }
+  // Give the melody a short stereo tail. Route it before the music volume
+  // so typing and mute also quiet the reflections. Feedback stays dry.
+  function createRoom() {
+    const reverb = context.createConvolver();
+    const impulse = context.createBuffer(2, Math.floor(context.sampleRate * .72), context.sampleRate);
+    for (let channel = 0; channel < 2; channel++) {
+      const data = impulse.getChannelData(channel);
+      for (let i = Math.floor(context.sampleRate * .023); i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
+      }
+    }
+    reverb.buffer = impulse;
+    const wet = context.createGain();
+    wet.gain.value = .25;
+    reverb.connect(wet).connect(musicBus);
+    return reverb;
+  }
   function note(pitch, time, duration, level, bus, type = 'sine', attack = .014, instrument) {
     if (voices.size >= 64) return;
     const sample = instrument && instrumentVoice(instrument, pitch);
@@ -91,8 +168,10 @@ const AudioFX = (() => {
     if (sample) {
       // Preserve the natural attack and resonance, then taper any remaining tail.
       const strength = level * levels[instrument];
-      gain.gain.linearRampToValueAtTime(strength, time + .002);
-      gain.gain.setValueAtTime(strength, time + duration * .55);
+      const sustained = ['bowed', 'flute', 'clarinet'].includes(instrument);
+      gain.gain.linearRampToValueAtTime(strength, time + (sustained ? attack : .002));
+      gain.gain.setValueAtTime(strength, time + duration * (sustained ? .73 : .55));
+      if (sustained) gain.gain.linearRampToValueAtTime(strength * .12, time + duration * .97);
     } else {
       source.type = type;
       source.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
@@ -102,6 +181,7 @@ const AudioFX = (() => {
     gain.gain.exponentialRampToValueAtTime(.00001, time + duration);
     const release = context.createGain();
     source.connect(gain).connect(release).connect(bus);
+    if (bus === musicBus && ['harp', 'flute', 'clarinet'].includes(instrument)) release.connect(room);
     const voice = { source, release, bus };
     voices.add(voice);
     source.onended = () => { source.disconnect(); gain.disconnect(); release.disconnect(); voices.delete(voice); };
@@ -133,42 +213,35 @@ const AudioFX = (() => {
     // Drop missed time rather than producing a burst after a stalled main thread.
     if (nextTime < context.currentTime) nextTime = context.currentTime + .03;
     while (nextTime < context.currentTime + .18) {
-      const bar = Math.floor(step / 8) % 8;
-      const beat = step % 8;
-      const chord = bar === 6 ? 7 : bar === 7 ? 0 : theme.chords[bar % 4];
-      const root = theme.root + chord;
-      const third = chord === 9 ? 3 : 4;
-      const triad = [root, root + third, root + 7];
+      const width = theme.pattern.length;
+      const bar = Math.floor(step / width);
+      const beat = step % width;
+      const { chord, tune, instrument } = theme.bars[bar];
+      const pick = theme.pattern[beat];
       if (beat === 0) {
-        // Keep the pad below the tune, with a slow bow and close chord voicings.
-        for (const pitch of triad) {
-          note(pitch > theme.root + 9 ? pitch - 12 : pitch, nextTime, halfBeat * 10, .036, musicBus, 'sine', .22);
+        const length = halfBeat * width;
+        const dance = scene === 'village' || scene === 'trials';
+        if (!dance || bar % 2 === 0) {
+          note(chord[0], nextTime, length * 1.13, dance ? .019 : .029, musicBus, 'sine', .19, 'bowed');
         }
-        note(root - 12, nextTime, halfBeat * 4.5, .079, musicBus, 'triangle', .04, 'cello');
-      }
-      if (beat === 4) note(root - 5, nextTime, halfBeat * 3.5, .052, musicBus, 'triangle', .014, 'cello');
-      const picking = scene === 'forest' || scene === 'tower' ? [1, 5] : [1, 3, 5, 6];
-      if (picking.includes(beat)) {
-        const string = [0, 2, 1, 0, 1, 2, 1, 0][beat];
-        note(triad[string], nextTime + .018, halfBeat * 2.6, .029, musicBus, 'triangle', .014, 'harp');
-      }
-      // The opening phrase gets a reply, then a short cadence back to the tonic.
-      const reply = [12, null, 14, 16, 19, null, 16, null, 17, 16, 14, null, 12, null, null, null];
-      const cadence = [19, null, 14, 16, 14, null, 11, null, 12, null, null, null, 7, null, null, null];
-      const phrase = bar >= 6 ? cadence : bar === 2 || bar === 3 ? reply : theme.melody;
-      const melody = phrase[step % 16];
-      if (melody !== null) {
-        const pitch = theme.root + melody;
-        const length = halfBeat * (phrase[(step + 1) % 16] === null ? 3.5 : 1.95);
-        const strength = beat % 2 === 0 ? .068 : .048;
-        const lead = scene === 'trials' || scene === 'village' ? 'marimba' : 'harp';
-        note(pitch, nextTime, length, strength, musicBus, 'sine', .024, lead);
-        if (scene === 'tower' || scene === 'mountain') {
-          note(pitch + 12, nextTime, length * .6, strength * .19, musicBus, 'sine', .014, 'bell');
+        for (const pitch of chord.slice(1)) {
+          note(pitch, nextTime, length * 1.25, .014, musicBus, 'sine', .24);
         }
-        if (bar === 4 || bar === 5) note(pitch - 12, nextTime + halfBeat * .75, length, .021, musicBus);
       }
-      step = (step + 1) % 64;
+      if (pick === 'b') {
+        note(chord[0] + (beat ? 7 : 0), nextTime, halfBeat * 3, beat ? .042 : .062, musicBus, 'triangle', .025, 'cello');
+      } else if (pick !== '.' && !(bar % 4 === 3 && beat > width / 2)) {
+        note(chord[pick], nextTime + .016, halfBeat * 3.2, .029, musicBus, 'triangle', .016, 'harp');
+      }
+      if (pitches[tune[beat]]) {
+        let span = 1;
+        while (tune[beat + span] === '-') span++;
+        const plucked = instrument === 'harp';
+        const length = halfBeat * (span + (plucked ? 1.45 : .32));
+        const strength = (beat === 0 ? .062 : .052) * (bar % 4 === 3 ? .85 : 1) * (plucked ? .83 : 1);
+        note(pitches[tune[beat]], nextTime, length, strength, musicBus, 'sine', .04, instrument);
+      }
+      step = (step + 1) % (width * theme.bars.length);
       nextTime += halfBeat;
     }
   }
@@ -194,6 +267,7 @@ const AudioFX = (() => {
           if (!Constructor) { updateStatus('Audio is unavailable in this browser. You can still play every challenge.'); return false; }
           context = new Constructor();
           musicBus = context.createGain(); effectsBus = context.createGain(); output = context.createGain();
+          room = createRoom();
           musicBus.gain.value = settings.music ? settings.musicVolume / 100 * (typing ? .28 : 1) : 0;
           effectsBus.gain.value = settings.effects ? settings.effectsVolume / 100 : 0;
           output.gain.value = 0;

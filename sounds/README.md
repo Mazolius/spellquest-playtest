@@ -1,7 +1,7 @@
 # SpellQuest audio
 
-SpellQuest 3.2.1 plays original arrangements in Web Audio. Six short recordings
-are bundled in `sounds/instruments.js` (about 331 KiB). The file loads independently
+SpellQuest 3.2.2 plays original arrangements in Web Audio. Nine short recordings
+are bundled in `sounds/instruments.js` (about 709 KiB). The file loads independently
 of gameplay. Notes use the synth while recordings are unavailable. No streaming
 service or installation is required, even when opening `index.html` directly.
 
@@ -15,8 +15,11 @@ The original WAV files are in the [VSCO library at the revision used here](https
 - Cello in `Strings/Cello Section/pizzT/` uses `pizzT_D2_v1_RR1.wav`.
 - Marimba in `Percussion/Marimba/` uses `Marimba_hit_Outrigger_C4_loud_01.wav`.
 - Glockenspiel in `Percussion/Glock/` uses `glock_medium_C5.wav`.
+- Bowed cello in `Strings/Cello Section/susvib/` uses `susvib_F2_v1_1.wav`.
+- Flute in `Woodwinds/Flute/susNV/` uses `LDFlute_susNV_C4_v1_1.wav`.
+- Clarinet in `Woodwinds/Clarinet/susLong/` uses `DCClar_susLong_F3_v1_rr1_sum.wav`.
 
-To rebuild from the source project, place those six WAVs in one folder and run
+To rebuild from the source project, place those nine WAVs in one folder and run
 `node tools/build-instruments.mjs <folder>` with FFmpeg on the path.
 The builder trims, normalizes, fades and converts each recording to 24 kHz
 mono 16-bit PCM. Web Audio adjusts pitch at playback using the nearest recorded
@@ -24,9 +27,7 @@ note. The player decodes a recording only on first use and reuses the buffer.
 
 ## Music
 
-Seven eight-bar themes cover the main menu, five realms, and bonus trials.
-Harp leads the menu and most realms. Marimba leads the village and trials.
-Plucked cello supports the bass and bells accent the mountain and tower. The workshop uses the tower theme. Themes change at realm
+Each of the seven scenes now has its own 16-bar theme. Listen for a clarinet dance in the village, flute calls in the forest and a slower return of the menu melody in the final writing levels. Marimba and bells are reserved for game feedback. The melody sends a little sound to a short stereo reverb before the music volume control. The workshop uses the tower theme. Themes change at realm
 entry and when returning to the main menu; ordinary challenge changes keep the
 current music flowing. A short lookahead scheduler avoids gaps and drops missed
 time rather than replaying a backlog. Nodes disconnect after use; voices are capped.
