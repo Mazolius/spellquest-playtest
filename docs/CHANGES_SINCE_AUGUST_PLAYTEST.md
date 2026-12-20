@@ -4,6 +4,10 @@ Kurt's feedback concerned the August 2026 web playtest. The legacy Python and Wi
 
 ## What changed
 
+### Version 3.3.0 · December 20, 2026
+
+The menu, five realms, Crystal Enchanter and bonus trials now have eight orchestral themes. Listen for the printing press rhythm in the village, flute calls in the forest and a quieter string melody in the kingdom. Open **Sound and music** to see which piece is playing. **Use compact music to save data** switches to the earlier arrangements. The new music uses the same sound controls and save format.
+
 ### Version 3.2.2 · December 20, 2026
 
 Each of the seven scenes now has its own 16-bar theme. Listen for a clarinet dance in the village, flute calls in the forest and a slower return of the menu melody in the final writing levels. Marimba and bells are reserved for game feedback. The new music uses the same sound controls and works offline.

@@ -1,5 +1,39 @@
 # SpellQuest web playtest log
 
+## 20 December 2026 · Version 3.3.0
+
+[Play SpellQuest 3.3.0](https://mazolius.github.io/spellquest-playtest/) · [Release notes](https://github.com/Mazolius/spellquest-playtest/releases/tag/v3.3.0) · [Player guide](CURRENT_WEB_PLAYTEST_GUIDE.md)
+
+### A musical tour
+
+Open **Sound and music**, then choose **Enable sound**. The first piece is *The Library That Learned to Fly*. The new music uses the same acoustic fantasy style throughout the game. Each setting has its own rhythm and melody.
+
+| Location | Theme | Listen for |
+| --- | --- | --- |
+| Main menu | The Library That Learned to Fly | A playful plucked figure that grows into a full string melody |
+| Village of Letters | The Printer's Jig | A dance with short, bouncing replies between strings and reeds |
+| Forest of Sounds | Leaves That Whisper Back | A harp opening, flute calls and long string lines |
+| Mountain of Mastery | The Pass Above the Clouds | A walking pulse under a broad, rising melody |
+| Tower of Eloquence | The Staircase Writes Itself | A curious waltz with short notes climbing in steps |
+| Crystal Enchanter | The Enchanter's Workbench | A quieter variation with a low answering voice and quick plucks |
+| Kingdom of Fluent Writing | A Kingdom Written in Ink | Warm, sustained strings with space for writing |
+| The Adventurer's Rest and its three trials | The Clockwork Scriptorium | Offbeat bass and short wooden rhythms |
+
+### What changed during play
+
+- The recordings run for 82 to 94 seconds. When you revisit a location during the same session, its music resumes where you left off. Dialogue, questions and answers in the same realm keep the tune flowing.
+- The panel shows the current title. The game loads just the current recording after sound is enabled. Choose **Use compact music to save data** before enabling sound to use the earlier 16-bar arrangements instead. They also take over if a recording fails to load or takes over six seconds.
+- Music still drops to 28% of the selected level with an answer field in focus. Effects stay independent. The game cannot detect screen-reader speech. All instructions and feedback remain available in text.
+- The tower and workshop have different recordings from the same musical brief. In compact mode they still share one tune. All three mini-games share the bonus theme.
+- The eight instrumental recordings were generated with Suno and prepared for playback inside SpellQuest. The game serves them locally without a Suno login or streaming connection. [Audio credits and playback details](../sounds/README.md)
+
+### Listening and verification
+
+- Reviewed excerpts from every track, including every ending into the next repeat. The final encodes measured about -20.4 LUFS integrated each. A brief rest between phrases is intentional.
+- Listened to Chrome playback with correct, incorrect, crystal and reward sounds. The tests check each recording independently from its effects, switching to compact mode, fallback with the recordings blocked, volume controls, tab visibility and quitting while a track is loading.
+- All 44 automated gameplay and settings tests passed. A scripted Chrome run completed all 15 levels, bought and won all three trials, and recovered progress on reload.
+- How comfortable is the balance with live screen-reader speech or phone speakers? Please mention the device, browser, realm, music setting and whether you used compact mode.
+
 ## 20 December 2026 · Version 3.2.2
 
 [Play SpellQuest 3.2.2](https://mazolius.github.io/spellquest-playtest/) · [Release notes](https://github.com/Mazolius/spellquest-playtest/releases/tag/v3.2.2) · [Player guide](CURRENT_WEB_PLAYTEST_GUIDE.md)

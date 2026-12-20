@@ -2382,7 +2382,7 @@ function trialAnswer({ id, sequence, round, seconds, reward, action, prompt }) {
 
 /* ---------- Screen: Workshop ------------------------------------------- */
 async function screenWorkshop() {
-  AudioFX.setScene("tower");
+  AudioFX.setScene("workshop");
   GameState.progress.workshop_visits++;
   GameState.save();
   const visits = GameState.progress.workshop_visits;

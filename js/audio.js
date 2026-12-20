@@ -1,13 +1,13 @@
-/* Original music and cues with local VSCO instruments and a synth fallback.
+/* Recorded orchestral score, compact Web Audio music and local game cues.
    Audio is opt-in. Preferences are independent of game saves and portable saves. */
 const AudioFX = (() => {
   const KEY = 'spellquest_audio';
-  const defaults = { enabled: false, music: true, effects: true, musicVolume: 25, effectsVolume: 60 };
+  const defaults = { enabled: false, music: true, effects: true, compact: false, musicVolume: 25, effectsVolume: 60 };
   let settings = { ...defaults };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved && typeof saved === 'object') {
-      for (const key of ['enabled', 'music', 'effects']) {
+      for (const key of ['enabled', 'music', 'effects', 'compact']) {
         if (typeof saved[key] === 'boolean') settings[key] = saved[key];
       }
       for (const key of ['musicVolume', 'effectsVolume']) {
@@ -16,6 +16,7 @@ const AudioFX = (() => {
     }
   } catch (_) { /* A blocked preference store must not block play. */ }
 
+  // Compact score for low bandwidth and fallback playback.
   // One character per eighth note. Capitals start at C4, lower case at C5.
   // '-' holds the previous note and '.' leaves space. Each line is a four-bar phrase.
   const pitches = { C: 60, D: 62, E: 64, F: 65, G: 67, A: 69, B: 71, c: 72, d: 74, e: 76, f: 77, g: 79 };
@@ -86,6 +87,16 @@ const AudioFX = (() => {
       ['harp',     'A-c..F-A G-.Ec-.. d-B..G-D F--A..D-'],
       ['clarinet', 'C-.EA-.E F-.Ac-.. B-G..D-E A---....'],
     ]),
+  };
+  const titles = {
+    "menu": "The Library That Learned to Fly",
+    "village": "The Printer's Jig",
+    "forest": "Leaves That Whisper Back",
+    "mountain": "The Pass Above the Clouds",
+    "tower": "The Staircase Writes Itself",
+    "kingdom": "A Kingdom Written in Ink",
+    "trials": "The Clockwork Scriptorium",
+    "workshop": "The Enchanter's Workbench"
   };
   const realms = ['Village of Letters', 'Forest of Sounds', 'Mountain of Mastery', 'Tower of Eloquence', 'Kingdom of Fluent Writing'];
   const cues = {
@@ -201,14 +212,98 @@ const AudioFX = (() => {
       voice.source.stop(now + .075);
     }
   }
+  // One decoded score at a time. Preserve our place when the map, a tab
+  // switch or a mute briefly interrupts a theme.
+  const positions = new Map();
+  let song = null, loading = null, cached = null;
+
   function stopMusic() {
+    if (loading) {
+      loading.cancel();
+      loading = null;
+    }
+    if (song) {
+      const { source, gain, name, started, offset } = song;
+      const now = context.currentTime;
+      positions.set(name, (offset + now - started) % source.buffer.duration);
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(0, now, .045);
+      source.stop(now + .24);
+      song = null;
+    }
     if (timer !== null) clearInterval(timer);
     timer = null;
     clearVoices(musicBus);
   }
+
+  function playScore(name, buffer) {
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    const started = context.currentTime;
+    const offset = (positions.get(name) || 0) % buffer.duration;
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(gain).connect(musicBus);
+    // The full recordings are mastered to -20 LUFS. Leave room for feedback.
+    gain.gain.setValueAtTime(0, started);
+    gain.gain.setTargetAtTime(.46, started, .095);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    source.start(started, offset);
+    song = { source, gain, name, started, offset };
+  }
+
+  function startCompactMusic() {
+    nextTime = context.currentTime + .04;
+    schedule();
+    timer = setInterval(schedule, 70);
+  }
+
+  function startMusic() {
+    if (settings.compact) { cached = null; startCompactMusic(); return; }
+    const name = scene;
+    if (cached?.name === name) { playScore(name, cached.buffer); return; }
+    cached = null;
+    // A local script per recording also works when opening index.html from disk.
+    // An obsolete request must never start music after mute, Quit or a scene change.
+    const script = document.createElement('script');
+    const timeout = setTimeout(fallback, 6000);
+    const request = {
+      cancel() {
+        clearTimeout(timeout);
+        script.onload = script.onerror = null;
+        script.remove();
+      },
+    };
+    loading = request;
+    function fallback() {
+      if (loading !== request) return;
+      request.cancel();
+      loading = null;
+      startCompactMusic();
+      updateTrack();
+    }
+    script.onerror = fallback;
+    script.onload = async () => {
+      try {
+        const binary = atob(script.track);
+        script.track = null;
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+        const buffer = await context.decodeAudioData(bytes.buffer);
+        if (loading !== request) return;
+        playScore(name, buffer);
+        cached = { name, buffer };
+        request.cancel();
+        loading = null;
+        updateTrack();
+      } catch (_) { fallback(); }
+    };
+    script.src = 'sounds/score/' + name + '.js?v=3.3.0';
+    document.head.appendChild(script);
+  }
   function schedule() {
     if (!available() || !settings.music || settings.musicVolume === 0) { stopMusic(); return; }
-    const theme = themes[scene];
+    const theme = themes[scene === 'workshop' ? 'tower' : scene];
     const halfBeat = 30 / theme.bpm;
     // Drop missed time rather than producing a burst after a stalled main thread.
     if (nextTime < context.currentTime) nextTime = context.currentTime + .03;
@@ -249,12 +344,9 @@ const AudioFX = (() => {
     mix();
     if (!available()) { stopMusic(); clearVoices(); }
     else if (!settings.music || settings.musicVolume === 0) stopMusic();
-    else if (timer === null) {
-      nextTime = context.currentTime + .04;
-      schedule();
-      timer = setInterval(schedule, 70);
-    }
+    else if (timer === null && !loading && !song) startMusic();
     if (!settings.effects || settings.effectsVolume === 0) clearVoices(effectsBus);
+    updateTrack();
   }
   async function activate() {
     if (!settings.enabled || stopped || document.hidden || pageHidden) return false;
@@ -304,27 +396,37 @@ const AudioFX = (() => {
   }
   function setScene(name) {
     const realmIndex = realms.indexOf(name);
-    const next = realmIndex >= 0 ? ['village', 'forest', 'mountain', 'tower', 'kingdom'][realmIndex] : (themes[name] ? name : 'menu');
+    const next = realmIndex >= 0 ? ['village', 'forest', 'mountain', 'tower', 'kingdom'][realmIndex] : (Object.prototype.hasOwnProperty.call(titles, name) ? name : 'menu');
     stopped = false;
     if (scene !== next) { stopMusic(); scene = next; step = 0; }
-    reconcile();
+    reconcile(); updateStatus();
   }
   function configure(change) {
-    for (const key of ['enabled', 'music', 'effects']) {
+    const wasCompact = settings.compact;
+    for (const key of ['enabled', 'music', 'effects', 'compact']) {
       if (typeof change[key] === 'boolean') settings[key] = change[key];
     }
     for (const key of ['musicVolume', 'effectsVolume']) {
       if (typeof change[key] === 'number' && Number.isFinite(change[key])) settings[key] = Math.max(0, Math.min(100, change[key]));
     }
+    if (settings.compact !== wasCompact) stopMusic();
     try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (_) {}
     reconcile(); updateStatus();
   }
   function stop() { stopped = true; reconcile(); updateStatus(); }
+  function updateTrack() {
+    if (!panel) return;
+    const track = panel.querySelector('#audio-track');
+    const text = song ? 'Now playing: ' + titles[song.name] :
+      loading ? 'Loading ' + titles[scene] :
+      timer !== null ? (settings.compact ? 'Compact music' : 'Recording unavailable. Playing compact music.') : '';
+    if (track.textContent !== text) track.textContent = text;
+  }
   function updateStatus(message) {
     if (!panel) return;
     const toggle = panel.querySelector('#audio-toggle');
     toggle.textContent = settings.enabled ? 'Mute all sound' : 'Enable sound';
-    for (const key of ['music', 'effects']) panel.querySelector(`#audio-${key}`).checked = settings[key];
+    for (const key of ['music', 'effects', 'compact']) panel.querySelector(`#audio-${key}`).checked = settings[key];
     for (const key of ['musicVolume', 'effectsVolume']) {
       panel.querySelector(`#audio-${key}`).value = settings[key];
       panel.querySelector(`#audio-${key}-value`).textContent = `${settings[key]}%`;
@@ -339,12 +441,14 @@ const AudioFX = (() => {
     if (!panel) return;
     panel.innerHTML = `<summary>Sound and music</summary>
       <div class="audio-content">
-        <p>Gentle realm music and short game sounds. All information is also shown as text.</p>
+        <p>Each place has its own orchestral theme. All information is also shown as text.</p>
         <button type="button" class="btn" id="audio-toggle">Enable sound</button>
         <div class="audio-options">
           <label><input id="audio-music" type="checkbox"> Background music</label>
           <label for="audio-musicVolume">Music volume <span id="audio-musicVolume-value"></span></label>
           <input id="audio-musicVolume" type="range" min="0" max="100" step="5">
+          <label><input id="audio-compact" type="checkbox"> Use compact music to save data</label>
+          <p id="audio-track"></p>
           <label><input id="audio-effects" type="checkbox"> Game sound effects</label>
           <label for="audio-effectsVolume">Effects volume <span id="audio-effectsVolume-value"></span></label>
           <input id="audio-effectsVolume" type="range" min="0" max="100" step="5">
@@ -362,7 +466,7 @@ const AudioFX = (() => {
       if (!settings.effects || settings.effectsVolume === 0) { updateStatus('Turn on game sound effects and raise Effects volume to hear the preview.'); return; }
       await activate(); play('levelup');
     });
-    for (const key of ['music', 'effects']) panel.querySelector(`#audio-${key}`).addEventListener('change', event => configure({ [key]: event.target.checked }));
+    for (const key of ['music', 'effects', 'compact']) panel.querySelector(`#audio-${key}`).addEventListener('change', event => configure({ [key]: event.target.checked }));
     for (const key of ['musicVolume', 'effectsVolume']) panel.querySelector(`#audio-${key}`).addEventListener('input', event => configure({ [key]: Number(event.target.value) }));
     updateStatus();
   }

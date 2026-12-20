@@ -1,6 +1,6 @@
-# SpellQuest 3.2.2 player guide
+# SpellQuest 3.3.0 player guide
 
-[Play the 20 December 2026 update](https://mazolius.github.io/spellquest-playtest/). Look for SpellQuest 3.2.2 above the sound controls.
+[Play the 20 December 2026 update](https://mazolius.github.io/spellquest-playtest/). Look for SpellQuest 3.3.0 above the sound controls.
 
 ## Starting the game
 
@@ -18,7 +18,7 @@ Supported browsers include current versions of Chrome, Edge, Firefox, and Safari
 
 ### Optional music and effects
 
-Each of the seven scenes now has its own 16-bar theme. Listen for a clarinet dance in the village, flute calls in the forest and a slower return of the menu melody in the final writing levels. Marimba and bells are reserved for game feedback. Listen for a rising chime on a correct answer and two low cello notes on a miss.
+The menu, five realms, Crystal Enchanter and bonus trials now have eight orchestral themes. Listen for the printing press rhythm in the village, flute calls in the forest and a quieter string melody in the kingdom. Open **Sound and music** to see which piece is playing. **Use compact music to save data** switches to the earlier arrangements. Listen for a rising chime on a correct answer and two low cello notes on a miss.
 
 Open **Sound and music** above the game, then activate
 **Enable sound**. Use **Background music**, **Game sound effects**, and their
